@@ -271,6 +271,17 @@ public class KernelHttpClient {
         return withAccessToken(accessToken, () -> getRaw(path, responseType, organizationId));
     }
 
+    public void deleteRaw(String path, UUID organizationId) {
+        exchangeRaw("DELETE", path, null, organizationId);
+    }
+
+    public void deleteRaw(String path, UUID organizationId, String accessToken) {
+        withAccessToken(accessToken, () -> {
+            exchangeRaw("DELETE", path, null, organizationId);
+            return null;
+        });
+    }
+
     private <T> T parseRawResponse(String body, Class<T> responseType) {
         if (body == null || body.isBlank()) {
             throw new KernelClientException("Empty kernel response body", null, null);

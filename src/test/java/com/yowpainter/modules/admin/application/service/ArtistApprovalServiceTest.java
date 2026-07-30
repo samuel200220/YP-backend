@@ -33,7 +33,7 @@ class ArtistApprovalServiceTest {
                 .email("chedjoujohan12@gmail.com")
                 .artistName("johan")
                 .slug("johan")
-                .status(ArtistRegistrationStatus.PENDING_APPROVAL)
+                .status(ArtistRegistrationStatus.BA_PENDING_APPROVAL)
                 .build();
         pending.setId(UUID.randomUUID());
         pending.setCreatedAt(LocalDateTime.now());
@@ -44,6 +44,6 @@ class ArtistApprovalServiceTest {
 
         assertThat(result).hasSize(1);
         assertThat(result.get(0).getEmail()).isEqualTo("chedjoujohan12@gmail.com");
-        assertThat(result.get(0).getStatus()).isEqualTo(ArtistRegistrationStatus.PENDING_APPROVAL);
+        assertThat(result.get(0).getStatus()).isEqualTo(ArtistRegistrationStatus.BA_PENDING_APPROVAL);
     }
 }

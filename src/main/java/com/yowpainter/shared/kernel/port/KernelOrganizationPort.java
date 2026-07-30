@@ -2,15 +2,18 @@ package com.yowpainter.shared.kernel.port;
 
 import java.util.UUID;
 
+/**
+ * Port vers le module <em>organization-core</em> du kernel ({@code /api/organizations}).
+ * <p>
+ * Dans le nouveau pipeline, l'organisation est créée par l'artiste lui-même (auto-service),
+ * dans son espace actif. Son approbation ne passe plus par cet endpoint mais par la
+ * gouvernance ({@link KernelGovernancePort}).
+ * </p>
+ */
 public interface KernelOrganizationPort {
 
+    /** POST /api/organizations — crée l'organisation (token de l'artiste relayé). */
     OrganizationView createOrganization(CreateOrganizationCommand command, String accessToken);
-
-    java.util.Optional<java.util.UUID> findOrganizationIdByCode(String code, String accessToken);
-
-    void approveOrganization(UUID organizationId, String reason, String adminAccessToken);
-
-    void applyCommercialPlan(UUID organizationId, String planCode, String accessToken);
 
     record CreateOrganizationCommand(
             UUID businessActorId,

@@ -9,6 +9,7 @@ public record KernelBusinessActorResponseDto(
         UUID id,
         UUID actorId,
         String code,
-        String name
+        String name,
+        String governanceStatus
 ) {
 }

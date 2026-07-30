@@ -9,6 +9,8 @@ public interface ArtistJpaRepository extends JpaRepository<Artist, java.util.UUI
     java.util.Optional<Artist> findBySlug(String slug);
     java.util.Optional<Artist> findByEmail(String email);
     java.util.Optional<Artist> findByKernelUserId(java.util.UUID kernelUserId);
+    java.util.Optional<Artist> findByKernelActorId(java.util.UUID kernelActorId);
+    java.util.Optional<Artist> findByOrganizationId(java.util.UUID organizationId);
     java.util.List<Artist> findByStatus(String status);
     java.util.List<Artist> findByStatusIn(java.util.Collection<String> statuses);
 

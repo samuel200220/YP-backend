@@ -49,6 +49,9 @@ public class GlobalAggregationTest {
     @Autowired
     private ObjectMapper objectMapper;
 
+    @Autowired
+    private com.yowpainter.modules.admin.application.service.AdminGovernanceService adminGovernanceService;
+
     private static String tokenA;
     private static String tokenB;
     private static String slugA;
@@ -71,10 +74,46 @@ public class GlobalAggregationTest {
         mockMvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(regB))).andExpect(status().isCreated());
         slugB = "shopb";
 
-        // Login A
-        tokenA = login("a@test.com");
-        // Login B
-        tokenB = login("b@test.com");
+        // Nouveau pipeline KSM : devenir Business Actor -> approbation admin -> creer organisation -> approbation admin.
+        tokenA = provisionThroughPipeline("a@test.com");
+        tokenB = provisionThroughPipeline("b@test.com");
+    }
+
+    /**
+     * Fait parcourir a un artiste tout le nouveau pipeline (auto-service + gouvernance admin
+     * simulee) jusqu'a l'etat ACTIVE avec un schema tenant migre, puis retourne un token frais.
+     */
+    private String provisionThroughPipeline(String email) throws Exception {
+        // 1) Connexion -> EMAIL_VERIFIED
+        String token = login(email);
+
+        // 2) Devenir Business Actor (auto-service) -> BA_PENDING_APPROVAL
+        MvcResult baRes = mockMvc.perform(post("/api/artist/provisioning/business-actor")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"" + email + "\"}"))
+                .andExpect(status().isOk()).andReturn();
+        String businessActorId = JsonPath.read(baRes.getResponse().getContentAsString(), "$.businessActorId");
+
+        // 3) L'admin approuve le Business Actor (gouvernance) -> BA_APPROVED
+        adminGovernanceService.approveBusinessActor(UUID.fromString(businessActorId), "test");
+
+        // 4) Re-connexion pour rafraichir le principal (BA_APPROVED)
+        token = login(email);
+
+        // 5) Creer l'organisation (auto-service) -> ORG_PENDING_APPROVAL
+        MvcResult orgRes = mockMvc.perform(post("/api/artist/provisioning/organization")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"" + email + "\"}"))
+                .andExpect(status().isOk()).andReturn();
+        String organizationId = JsonPath.read(orgRes.getResponse().getContentAsString(), "$.organizationId");
+
+        // 6) L'admin approuve l'organisation (gouvernance) -> ACTIVE + migration du schema tenant
+        adminGovernanceService.approveOrganization(UUID.fromString(organizationId), "test");
+
+        // 7) Token final (ACTIVE, organisation resolue dans le principal)
+        return login(email);
     }
 
     private String login(String email) throws Exception {

@@ -2,6 +2,8 @@
 
 Ce document détaille les procédures de test et de validation de l'inscription, de la connexion et de la gestion de profil pour les **Acheteurs (Buyers)** de YowPainter.
 
+> **Nouveau pipeline KSM — impact acheteur : aucun.** Le nouveau parcours (Devenir Business Actor → approbation BA → création d'organisation → approbation organisation) ne concerne **que les artistes**. L'acheteur reste sur le **tenant plateforme partagé** (`11111111-1111-1111-1111-111111111111`), sans espace ni organisation dédiés : son inscription reste `PENDING_EMAIL` → `ACTIVE` après vérification de l'e-mail. Comme pour les artistes, le frontend n'appelle jamais le Kernel directement : tout passe par le backend YowPainter, qui relaie le JWT.
+
 ---
 
 ## 1. Cartographie des Interfaces de Test

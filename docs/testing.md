@@ -32,7 +32,11 @@ Le test complet du système requiert l'interaction avec deux interfaces Swagger 
 *   **Vérification sous-jacente :**
     1.  Le backend YowPainter relaie la requête au Kernel IAM et crée le compte de l'utilisateur.
     2.  *(Facultatif)* Sur le **Swagger KSM Kernel Core**, vous pouvez exécuter un endpoint de recherche d'utilisateur pour vérifier la présence du compte créé sous l'identifiant IAM.
-    3.  Dans la base de données de YowPainter, vérifiez que l'utilisateur est présent dans la table `public.app_user` et l'artiste à l'état `PENDING_APPROVAL` dans `public.artist`.
+    3.  Dans la base de données de YowPainter, vérifiez que l'utilisateur est présent dans la table `public.app_user` et l'artiste à l'état `PENDING_EMAIL` dans `public.artist`.
+
+> **Nouveau pipeline KSM (résumé).** Le provisioning automatique « en un coup » a été supprimé. Le parcours est désormais **auto-service + deux approbations admin distinctes** :
+> `PENDING_EMAIL` → `EMAIL_VERIFIED` → *(artiste)* **Devenir Business Actor** → `BA_PENDING_APPROVAL` → *(admin)* **Approuver le BA** → `BA_APPROVED` → *(artiste)* **Créer l'organisation** → `ORG_PENDING_APPROVAL` → *(admin)* **Approuver l'organisation** → `ACTIVE`.
+> Le frontend n'appelle jamais le Kernel directement : tout passe par le backend YowPainter, qui **relaie le JWT** de l'utilisateur (artiste) ou de l'admin connecté vers le Kernel. Il n'y a plus de compte technique `platform-admin` ni de reprise MFA côté YowPainter.
 
 ---
 
@@ -52,97 +56,67 @@ Le test complet du système requiert l'interaction avec deux interfaces Swagger 
 
 ---
 
-### Étape 3 : Approbation de l'Artiste & Provisionnement du Tenant
-*   **Interface de test :** **Swagger YowPainter Backend** (authentifié en tant qu'Administrateur)
-*   **Endpoint à appeler :** `POST /api/admin/artists/{id}/approve`
+### Étape 3 : Devenir Business Actor & approbations admin (nouveau pipeline)
 
-#### A. Comprendre les Rôles et la Répartition des Tâches : Administrateur YowPainter vs Artiste vs Administrateur Kernel
-1.  **L'Administrateur YowPainter (ex: `admin-samuel@yowpainter.com`) :**
-    *   C'est un compte distinct, avec le rôle `ROLE_ADMIN` au niveau de YowPainter.
-    *   Il initie l'approbation de l'artiste depuis YowPainter. Il ne s'agit pas de l'artiste lui-même.
-    *   Ce compte possède les droits pour approuver l'artiste dans YowPainter, mais il **n'a pas** les privilèges d'administration système sur le Kernel (son token est rejeté pour la création/validation d'organisation car `adm` vaut `false`).
-2.  **L'Artiste (ex: `samuelftagat@gmail.com`) :**
-    *   C'est l'utilisateur final artiste, créé avec le rôle `ROLE_ARTIST`.
-    *   C'est l'artiste (via son token `userToken` obtenu lors de l'onboarding) qui **crée l'organisation** dans le Kernel.
-    *   Tant qu'il n'est pas approuvé, son espace de travail (schéma de base de données isolé) n'est pas finalisé.
-3.  **L'Administrateur Kernel (Bootstrap Admin technique, ex: `platform-admin`) :**
-    *   C'est un compte technique dédié au niveau du Kernel-core (`adm: true` et permission `organizations:write`).
-    *   C'est lui qui est chargé de **valider (approuver) la création de l'organisation** dans le Kernel-core.
-    *   Pour éviter les conflits d'autorisation, YowPainter n'utilise jamais le jeton de l'Administrateur YowPainter connecté pour agir sur le Kernel. Il utilise exclusivement le compte technique `platform-admin` du Kernel.
+L'ancien endpoint `POST /api/admin/artists/{id}/approve(/confirm)` (auto-provisioning + reprise MFA `platform-admin`) **n'existe plus**. Il est remplacé par un parcours auto-service côté artiste et **deux approbations de gouvernance** côté admin, toutes relayées au Kernel avec le JWT de l'appelant.
 
-#### B. Prérequis indispensables
-1.  **Avoir un compte administrateur lié localement :**
-    *   Le compte admin doit exister à la fois dans le Kernel et dans la base locale `public.app_user` (avec le rôle `ROLE_ADMIN`).
-    *   *Si vous avez créé l'admin directement depuis le Swagger du Kernel*, il n'est pas présent dans la base locale de YowPainter. Vous devez l'insérer dans `public.app_user` pour que Spring Security lui attribue les droits `ROLE_ADMIN` :
-        ```sql
-        INSERT INTO public.app_user (id, email, password_hash, first_name, last_name, role, created_at, kernel_user_id) 
-        VALUES ('8e222fe2-12cf-44d5-b4ad-8c7053ad34c7', 'admin-samuel@yowpainter.com', 'KERNEL_MANAGED', 'Samuel', 'Admin', 'ROLE_ADMIN', NOW(), '58ed3dec-c158-4322-9596-72b7ddbc7989');
-        ```
-2.  **Se connecter en tant qu'Administrateur :**
-    *   Appelez `POST /api/auth/login` avec les identifiants de l'administrateur :
-        ```json
-        {
-          "principal": "admin-samuel@yowpainter.com",
-          "password": "Samuelseanpaint2*"
-        }
-        ```
-    *   Copiez le `accessToken` reçu de la réponse et collez-le dans le bouton **Authorize** de Swagger (au format `Bearer <token>`).
-3.  **Ajuster le statut de l'artiste :**
-    *   Seuls les artistes ayant le statut `PENDING_APPROVAL` (email vérifié) peuvent être approuvés.
-    *   *En local/sandbox*, si l'artiste est toujours au statut `PENDING_EMAIL`, forcez son statut à `PENDING_APPROVAL` en base de données :
-        ```sql
-        UPDATE public.artist SET status = 'PENDING_APPROVAL' WHERE email = 'samuelftagat@gmail.com';
-        ```
+#### A. Rôles
 
-#### C. Récupération de l'identifiant de l'artiste (`{id}`)
-1.  Utilisez le token de l'administrateur pour appeler l'endpoint :
-    `GET /api/admin/artists/pending`
-2.  Dans la liste retournée, repérez l'artiste (ex: `samuelftagat@gmail.com`) et copiez la valeur du champ `"id"` (UUID local de l'artiste, par exemple `2df1c461-d8ec-4d29-b73d-5442b6765d99`).
+1. **Artiste** (`ROLE_ARTIST`, ex. `samuelftagat@gmail.com`) : pilote lui-même ses étapes (devenir Business Actor, créer son organisation) depuis le frontend YowPainter. Le backend relaie son JWT au Kernel.
+2. **Administrateur YowPainter** (`ROLE_ADMIN`) : approuve/rejette le Business Actor puis l'organisation. Son **propre** JWT (avec MFA géré au login Kernel) est relayé à la gouvernance Kernel. YowPainter n'utilise plus de compte technique.
 
-#### D. Fonctionnement du mécanisme de MFA et reprise transactionnelle
-Si les identifiants techniques `platform-admin` du Kernel requièrent une validation MFA (Multi-Factor Authentication), le backend YowPainter supporte un workflow asynchrone sécurisé :
-1.  **Tentative de Login Technique :** Lors du premier appel à `POST /api/admin/artists/{id}/approve`, le backend se connecte en tant que `platform-admin` (le compte technique administrateur du Kernel dédié). Le JWT de l'administrateur YowPainter connecté n'est utilisé que pour autoriser localement le endpoint YowPainter. Toutes les requêtes vers le Kernel (`/api/organizations`, `/api/organizations/search`, et l'approbation `/api/organizations/{organizationId}/approve`) sont exécutées exclusivement avec le token d'administration technique bootstrap du Kernel.
-2.  **Détection du MFA :** Si le Kernel renvoie une demande de MFA (status `CONFIRM_MFA`), le backend lève une exception `KernelMfaRequiredException`.
-3.  **Persistance de la session en base :** Le token MFA temporaire est enregistré dans la table `public.pending_provision_session` avec l'identifiant de l'artiste en guise d'ID de session.
-4.  **Retour de la réponse MFA_REQUIRED :** Le contrôleur retourne une réponse JSON avec le statut `MFA_REQUIRED` et l'identifiant de session :
+> Identifiants admin de la plateforme (hautement sensibles) : `savio…@gmail.com`. La connexion admin déclenche un **code MFA à 6 chiffres par e-mail** ; ce MFA est traité au **login** (Kernel), pas à chaque approbation.
+
+#### B. Prérequis
+
+1. L'artiste a vérifié son e-mail (`GET/POST /api/auth/confirm-email`) → statut local `EMAIL_VERIFIED`.
+2. L'admin est connecté (`POST /api/auth/login`) et son `accessToken` est collé dans **Authorize** (Swagger) au format `Bearer <token>`.
+
+#### C. Étape artiste 1 — Devenir Business Actor
+*   **Authentifié en tant qu'artiste.**
+*   `POST /api/artist/provisioning/business-actor`
     ```json
     {
-      "status": "MFA_REQUIRED",
-      "message": "Veuillez saisir le code reçu par email.",
-      "mfaSessionId": "2df1c461-d8ec-4d29-b73d-5442b6765d99"
+      "name": "John Art",
+      "niu": "P123456789",
+      "tradeRegistryNumber": "RC/DLA/2024/B/123",
+      "businessId": "BIZ-001",
+      "contactPhone": "+237670000000",
+      "businessAddress": "Douala, Cameroun",
+      "businessProfile": "Peintre contemporain"
     }
     ```
+*   **Vérifications :** le backend relaie vers le Kernel `POST /api/actors/onboarding` (statut Kernel `PENDING_REVIEW`). Localement, `public.artist.status` passe à `BA_PENDING_APPROVAL` et `kernel_actor_id` est renseigné. **Idempotence :** un second appel est refusé (un seul Business Actor par compte).
+*   Suivi : `GET /api/artist/provisioning/status` renvoie l'étape courante (index + libellé) pour le Stepper.
 
-#### E. Appel de la Confirmation MFA (Reprise)
-Une fois le code MFA reçu par e-mail, l'administrateur confirme le code :
-*   **Endpoint à appeler :** `POST /api/admin/artists/{id}/approve/confirm`
-*   **Payload à soumettre :**
+#### D. Étape admin 1 — Approuver le Business Actor
+*   **Authentifié en tant qu'admin.**
+*   Lister : `GET /api/admin/business-actors?status=PENDING_REVIEW` (relaie `GET /api/administration/governance/business-actors`).
+*   Approuver : `POST /api/admin/business-actors/{businessActorId}/approve` (corps optionnel `{ "reason": "..." }`) → relaie `POST /api/administration/governance/business-actors/{id}` avec `{ "action": "APPROVE" }`.
+*   **Vérifications :** côté Kernel le BA passe `APPROVED` ; localement l'artiste passe `BA_APPROVED`. L'espace (tenant dédié) devient disponible dans les contextes de login de l'artiste. Rejet : `.../reject`.
+
+#### E. Étape artiste 2 — Créer l'organisation
+*   **Authentifié en tant qu'artiste (reconnecté pour rafraîchir son statut).**
+*   `POST /api/artist/provisioning/organization`
     ```json
-    {
-      "mfaCode": "123456"
-    }
+    { "name": "Galerie John Art", "longName": "Galerie John Art SARL" }
     ```
-*   **Vérification sous-jacente :**
-    1.  Le backend soumet le code avec le jeton MFA récupéré de la table `pending_provision_session` au Kernel via `/api/auth/login/mfa/confirm`.
-    2.  Le Kernel retourne l'access token d'administration qui est mis en cache.
-    3.  Le provisioning de l'artiste reprend automatiquement là où il s'était arrêté de manière transactionnelle.
-    4.  **Idempotence :** Si l'organisation avait déjà été créée lors de la première tentative, le backend la recherche par son slug via `GET /api/organizations/search?q={slug}` pour éviter les conflits `409` et réutiliser l'organisation existante.
-    5.  La session MFA temporaire est supprimée à la réussite du provisioning.
+*   **Vérifications :** relaie vers le Kernel `POST /api/organizations` (dans l'espace actif). Localement `organization_id` est renseigné et le statut passe `ORG_PENDING_APPROVAL`. **Idempotence :** une seule organisation par compte.
 
-#### F. Gestion des Erreurs MFA et Codes Métiers
-Le backend gère et traduit précisément les codes d'erreur du Kernel dans le corps de réponse :
-*   **Code MFA Invalide :** Si le code est incorrect, retourne `400 Bad Request` avec `"AUTH_MFA_INVALID_CODE : Code MFA invalide."`.
-*   **Code MFA Expiré :** Si le code est expiré, retourne `400 Bad Request` avec `"AUTH_MFA_EXPIRED : Code MFA expiré."`.
-*   **Identifiants Invalides :** Si les identifiants techniques sont incorrects, retourne `"AUTH_INVALID_CREDENTIALS : Identifiants de connexion invalides."`.
-*   **Indisponibilité :** Si le réseau ou le Kernel est inaccessible, retourne `"NETWORK_ERROR"`.
+#### F. Étape admin 2 — Approuver l'organisation
+*   **Authentifié en tant qu'admin.**
+*   Lister : `GET /api/admin/organizations` (relaie `GET /api/administration/governance/organizations`).
+*   Approuver : `POST /api/admin/organizations/{organizationId}/approve` → relaie `POST /api/administration/governance/organizations/{id}` avec `{ "action": "APPROVE" }`.
+*   **Effets de bord :** l'artiste passe `ACTIVE` ; le backend crée le schéma tenant `tenant_<organization_id>` (migrations Liquibase `db/changelog/db.changelog-tenant.yaml`) et provisionne le wallet blockchain. Rejet : `.../reject`.
 
-#### G. Vérifications post-approbation
-1.  **Vérification de l'Organisation Kernel :**
-    *   L'artiste passe au statut `ACTIVE` en base locale.
-    *   Une organisation Kernel a été créée et activée. Sur le **Swagger KSM Kernel Core**, vous pouvez appeler `GET /api/v1/organizations/{organizationId}` pour vérifier sa validité.
-2.  **Vérification de la base de données (Multi-Tenant) :**
-    *   Dans PostgreSQL, vérifiez qu'un nouveau schéma nommé `tenant_<organization_id>` (ex: `tenant_58aa299f-b7f2-4049-a6b2-0e738f1df2e0`) a été créé.
-    *   Vérifiez que toutes les tables (comme `artwork`, `order`, etc.) y ont été créées automatiquement par les migrations Liquibase (`db/changelog/db.changelog-tenant.yaml`).
+#### G. Gestion des erreurs Kernel
+Le backend traduit les erreurs Kernel dans le corps de réponse (`{ "message": ... }`) :
+`AUTH_UNAUTHORIZED` (401), `AUTH_FORBIDDEN` (403), `NOT_FOUND` (404), `CONFLICT` (409), `MFA_REQUIRED`, `KERNEL_UNAVAILABLE` (5xx), `NETWORK_ERROR` (Kernel injoignable).
+
+#### H. Vérifications post-approbation
+1.  **Organisation Kernel** : sur le Swagger Kernel, `GET /api/organizations/{organizationId}` doit être valide/approuvée.
+2.  **Base multi-tenant** : un schéma `tenant_<organization_id>` existe et contient les tables tenant (`artwork`, `order`, …) créées automatiquement par Liquibase.
+3.  **Statut local** : `public.artist.status = 'ACTIVE'` pour l'artiste concerné.
 
 ---
 

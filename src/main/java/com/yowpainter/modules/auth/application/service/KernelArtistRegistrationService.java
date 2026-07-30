@@ -2,6 +2,7 @@ package com.yowpainter.modules.auth.application.service;
 
 import com.yowpainter.config.KernelProperties;
 import com.yowpainter.modules.artist.domain.model.Artist;
+import com.yowpainter.modules.artist.domain.model.ArtistRegistrationStatus;
 import com.yowpainter.modules.artist.domain.port.out.ArtistRepositoryPort;
 import com.yowpainter.modules.auth.application.port.out.KernelAuthPort;
 import com.yowpainter.modules.auth.domain.model.UserRole;
@@ -18,18 +19,25 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
+/**
+ * Inscription d'un artiste dans le nouveau pipeline KSM.
+ * <p>
+ * Ce service ne fait <strong>plus</strong> de provisioning : il se limite à créer le compte
+ * utilisateur côté kernel (sign-up) et à l'enregistrer localement. La suite du parcours
+ * (« Devenir Business Actor », création d'organisation, approbations) est pilotée en
+ * auto-service par l'artiste puis par l'admin (gouvernance), via
+ * {@code com.yowpainter.modules.artist.application.service.ArtistProvisioningService} et
+ * la gouvernance admin.
+ * </p>
+ */
 @Service
 @RequiredArgsConstructor
 @Slf4j
 public class KernelArtistRegistrationService {
 
     private static final String KERNEL_MANAGED_PASSWORD = "{KERNEL_MANAGED}";
-    private static final String STATUS_PENDING_EMAIL = "PENDING_EMAIL";
-    private static final String STATUS_PENDING_APPROVAL = "ORGANIZATION_VALIDATION_REQUIRED";
-    private static final String STATUS_ACTIVE = "ACTIVE";
 
     private final KernelAuthPort kernelAuthPort;
-    private final KernelArtistProvisioningService kernelArtistProvisioningService;
     private final ArtistRepositoryPort artistRepository;
     private final PasswordEncoder passwordEncoder;
     private final KernelProperties kernelProperties;
@@ -66,7 +74,6 @@ public class KernelArtistRegistrationService {
             // Pas de requestEmailVerification ici : le kernel envoie deja le code de verification
             // lors du sign-up. Le redemander declencherait OTP_RESEND_COOLDOWN.
 
-            UUID organizationId = resolveOrganizationId(signup, discovery);
             UUID tenantId = signup.tenantId() != null
                     ? signup.tenantId()
                     : firstContextTenantId(discovery);
@@ -82,24 +89,14 @@ public class KernelArtistRegistrationService {
                     .status(resolveInitialStatus(signup))
                     .kernelUserId(signup.userId())
                     .kernelActorId(signup.actorId())
-                    .organizationId(organizationId)
                     .tenantId(tenantId)
                     .profilePictureUrl(request.getImageUrl())
                     .build();
 
             artistRepository.save(artist);
 
-            if (Boolean.TRUE.equals(signup.emailVerified())) {
-                if (kernelProperties.autoProvisionArtists()) {
-                    tryProvisionArtist(artist, signup);
-                } else {
-                    artist.setStatus(STATUS_PENDING_APPROVAL);
-                }
-                artistRepository.save(artist);
-            }
-
             AuthResponse response = KernelAuthMapper.toAuthResponse(signup, artist);
-            response.setMessage(buildRegistrationMessage(signup, artist));
+            response.setMessage(buildRegistrationMessage(signup));
             if (Boolean.FALSE.equals(signup.emailVerified())) {
                 response.setAccessToken(null);
                 response.setRefreshToken(null);
@@ -110,60 +107,20 @@ public class KernelArtistRegistrationService {
         }
     }
 
+    /**
+     * À la confirmation de l'e-mail : on lie l'identité kernel et on passe l'artiste à
+     * {@code EMAIL_VERIFIED}. L'artiste peut alors soumettre son profil Business Actor.
+     */
     void applyEmailConfirmedArtist(Artist artist, KernelAuthPort.KernelLoginResult confirmed) {
         linkArtistFromKernel(artist, confirmed);
-        if (kernelProperties.autoProvisionArtists()
-                && confirmed.accessToken() != null
-                && !confirmed.accessToken().isBlank()) {
-            tryProvisionArtist(artist, confirmed);
-        } else {
-            artist.setStatus(STATUS_PENDING_APPROVAL);
+        if (!ArtistRegistrationStatus.isActive(artist.getStatus())) {
+            artist.setStatus(ArtistRegistrationStatus.EMAIL_VERIFIED);
         }
-        artistRepository.save(artist);
-    }
-
-    void provisionArtistIfPending(Artist artist, KernelAuthPort.KernelLoginResult loginResult) {
-        if (!kernelProperties.autoProvisionArtists()) {
-            return;
-        }
-        if (STATUS_ACTIVE.equalsIgnoreCase(artist.getStatus())) {
-            return;
-        }
-        if (loginResult.accessToken() == null || loginResult.accessToken().isBlank()) {
-            return;
-        }
-        if (!Boolean.TRUE.equals(loginResult.emailVerified())
-                && !STATUS_PENDING_APPROVAL.equalsIgnoreCase(artist.getStatus())) {
-            return;
-        }
-        tryProvisionArtist(artist, loginResult);
         artistRepository.save(artist);
     }
 
     boolean isArtistActive(Artist artist) {
-        return STATUS_ACTIVE.equalsIgnoreCase(artist.getStatus());
-    }
-
-    private boolean tryProvisionArtist(Artist artist, KernelAuthPort.KernelLoginResult confirmed) {
-        try {
-            KernelArtistProvisioningService.ProvisioningResult provisioned =
-                    kernelArtistProvisioningService.provisionAfterOnboarding(artist, confirmed);
-            artist.setOrganizationId(provisioned.organizationId());
-            if (provisioned.tenantId() != null) {
-                artist.setTenantId(provisioned.tenantId());
-            }
-            artist.setStatus(STATUS_ACTIVE);
-            return true;
-        } catch (RuntimeException ex) {
-            log.warn(
-                    "Provision artiste {} echouee ({}): {}",
-                    artist.getEmail(),
-                    ex.getClass().getSimpleName(),
-                    ex.getMessage()
-            );
-            artist.setStatus(STATUS_PENDING_APPROVAL);
-            return false;
-        }
+        return ArtistRegistrationStatus.isActive(artist.getStatus());
     }
 
     private KernelAuthPort.KernelLoginResult signUpWithDiscovery(
@@ -223,38 +180,16 @@ public class KernelArtistRegistrationService {
                 .orElse(discovery.contexts().get(0));
     }
 
-    private UUID resolveOrganizationId(
-            KernelAuthPort.KernelLoginResult signup,
-            KernelAuthPort.DiscoverSignUpContextsResult discovery
-    ) {
-        if (signup.organizations() != null && signup.organizations().size() == 1) {
-            return signup.organizations().get(0).organizationId();
-        }
-        if (discovery.contexts() != null && !discovery.contexts().isEmpty()) {
-            return discovery.contexts().get(0).organizationId();
-        }
-        return null;
-    }
-
     private String resolveInitialStatus(KernelAuthPort.KernelLoginResult signup) {
         if (Boolean.TRUE.equals(signup.emailVerified())) {
-            return STATUS_PENDING_APPROVAL;
+            return ArtistRegistrationStatus.EMAIL_VERIFIED;
         }
-        return STATUS_PENDING_EMAIL;
+        return ArtistRegistrationStatus.PENDING_EMAIL;
     }
 
-    private String buildRegistrationMessage(KernelAuthPort.KernelLoginResult signup, Artist artist) {
+    private String buildRegistrationMessage(KernelAuthPort.KernelLoginResult signup) {
         if (Boolean.TRUE.equals(signup.emailVerified())) {
-            if (STATUS_ACTIVE.equalsIgnoreCase(artist.getStatus())) {
-                return "Inscription enregistree. Votre espace artiste est pret.";
-            }
-            if (!kernelProperties.autoProvisionArtists()) {
-                return "Inscription enregistree. Votre demande sera examinee par notre equipe.";
-            }
-            return "Inscription enregistree. La validation automatique est en cours.";
-        }
-        if (!kernelProperties.autoProvisionArtists()) {
-            return "Inscription enregistree. Verifiez votre e-mail, puis notre equipe validera votre demande.";
+            return "Inscription enregistree. Vous pouvez desormais soumettre votre profil Business Actor.";
         }
         return "Inscription enregistree. Un e-mail de verification vous a ete envoye pour activer votre compte.";
     }
@@ -265,9 +200,6 @@ public class KernelArtistRegistrationService {
         }
         if (loginResult.tenantId() != null) {
             artist.setTenantId(loginResult.tenantId());
-        }
-        if (loginResult.organizations() != null && loginResult.organizations().size() == 1) {
-            artist.setOrganizationId(loginResult.organizations().get(0).organizationId());
         }
         if (loginResult.actorId() != null) {
             artist.setKernelActorId(loginResult.actorId());

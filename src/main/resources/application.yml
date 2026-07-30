@@ -121,6 +121,16 @@ app:
       allowed-mime-types: video/mp4,video/quicktime,video/webm,video/ogg
       max-count: 3
 
+  # Notation de l'application (module d'évaluations du kernel /api/v1/ratings).
+  # Identifiant fixe de l'« entité application » YowPainter (entityType=APPLICATION)
+  # sur lequel sont keyés les notes, likes et témoignages.
+  rating:
+    application-id: ${APP_RATING_APPLICATION_ID:7e5c9a10-0000-4000-8000-000000000001}
+    # entityType kernel pour les réactions/commentaires par œuvre (keyés sur entityId=artworkId).
+    # Le guide ratings liste 8 types ; toute valeur non acceptée par le kernel déployé est rejetée.
+    # Aligner sur l'enum réel du kernel cible si "ARTWORK" n'y figure pas.
+    artwork-entity-type: ${APP_RATING_ARTWORK_ENTITY_TYPE:ARTWORK}
+
   # Paiement : delegue au module billing du kernel core (POST /api/payments/orders).
   # Le backend n'integre plus aucun PSP en direct — le kernel pilote MyCoolPay/Stripe.
   payment:

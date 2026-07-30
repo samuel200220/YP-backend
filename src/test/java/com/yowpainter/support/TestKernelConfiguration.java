@@ -4,6 +4,7 @@ import com.yowpainter.modules.auth.application.port.out.KernelAuthPort;
 import com.yowpainter.shared.kernel.KernelBootstrapAdminSession;
 import com.yowpainter.shared.kernel.port.KernelActorPort;
 import com.yowpainter.shared.kernel.port.KernelAdministrationPort;
+import com.yowpainter.shared.kernel.port.KernelGovernancePort;
 import com.yowpainter.shared.kernel.port.KernelFilePort;
 import com.yowpainter.shared.kernel.port.KernelNotificationPort;
 import com.yowpainter.shared.kernel.port.KernelOrganizationPort;
@@ -213,12 +214,51 @@ public class TestKernelConfiguration {
     @Bean
     @Primary
     KernelActorPort testKernelActorPort() {
-        return (command, accessToken) -> new KernelActorPort.BusinessActorView(
-                UUID.randomUUID(),
-                UUID.randomUUID(),
-                command.code(),
-                command.name()
-        );
+        return new KernelActorPort() {
+            @Override
+            public BusinessActorView submitOnboarding(OnboardingCommand command, String accessToken) {
+                return new BusinessActorView(
+                        UUID.randomUUID(),
+                        UUID.randomUUID(),
+                        command.code(),
+                        command.name(),
+                        "PENDING_REVIEW"
+                );
+            }
+
+            @Override
+            public java.util.Optional<BusinessActorView> getMyBusinessActor(String accessToken) {
+                return java.util.Optional.empty();
+            }
+        };
+    }
+
+    @Bean
+    @Primary
+    KernelGovernancePort testKernelGovernancePort() {
+        return new KernelGovernancePort() {
+            @Override
+            public List<GovernedBusinessActor> listBusinessActors(String status) {
+                return List.of();
+            }
+
+            @Override
+            public GovernedBusinessActor governBusinessActor(UUID businessActorId, String action, String reason) {
+                return new GovernedBusinessActor(businessActorId, businessActorId, "code", "name",
+                        ACTION_APPROVE.equals(action) ? "APPROVED" : "REJECTED", null, null);
+            }
+
+            @Override
+            public List<GovernedOrganization> listOrganizations(String status) {
+                return List.of();
+            }
+
+            @Override
+            public GovernedOrganization governOrganization(UUID organizationId, String action, String reason) {
+                return new GovernedOrganization(organizationId, UUID.randomUUID(), "code", "short", "long",
+                        ACTION_APPROVE.equals(action) ? "ACTIVE" : "REJECTED");
+            }
+        };
     }
 
     @Bean
@@ -234,19 +274,6 @@ public class TestKernelConfiguration {
                         command.shortName(),
                         command.longName()
                 );
-            }
-
-            @Override
-            public java.util.Optional<UUID> findOrganizationIdByCode(String code, String accessToken) {
-                return java.util.Optional.empty();
-            }
-
-            @Override
-            public void approveOrganization(UUID organizationId, String reason, String adminAccessToken) {
-            }
-
-            @Override
-            public void applyCommercialPlan(UUID organizationId, String planCode, String accessToken) {
             }
         };
     }
@@ -347,10 +374,6 @@ public class TestKernelConfiguration {
 
             @Override
             public void provisionDefaultRolesForOrganization(UUID organizationId) {
-            }
-
-            @Override
-            public void grantOrganizationAdminRole(UUID userId, UUID organizationId) {
             }
         };
     }
