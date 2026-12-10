@@ -39,6 +39,9 @@ public class SecurityConfig {
     @Value("${app.frontend-url:http://localhost:3000}")
     private String frontendUrl;
 
+    @Value("${app.cors.allowed-origins}")
+    private String corsAllowedOrigins;
+
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
@@ -135,14 +138,12 @@ public class SecurityConfig {
     }
 
     private List<String> corsOriginPatterns() {
-        List<String> origins = new ArrayList<>(List.of(
-                "http://localhost:3000",
-                "http://*.localhost:3000",
-                "http://localhost:3001",
-                "http://*.localhost:3001",
-                "https://yp-frontend.vercel.app",
-                "https://*.yp-frontend.vercel.app"
-        ));
+        List<String> origins = new ArrayList<>();
+        for (String origin : corsAllowedOrigins.split(",")) {
+            if (!origin.isBlank()) {
+                origins.add(origin.trim());
+            }
+        }
         if (frontendUrl != null && !frontendUrl.isBlank()) {
             origins.add(frontendUrl.trim());
         }

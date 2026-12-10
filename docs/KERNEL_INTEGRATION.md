@@ -11,6 +11,38 @@ Ce document décrit l'activation du backend YowPainter en **mode consommateur he
 3. Récupérer : `client-id`, `api-key`, `tenant-id` (UUID du tenant kernel).
 4. S'assurer que le plan commercial `COMMERCE` (ou plan custom) est disponible.
 
+## Stub HTTP local
+
+Pour le développement hors ligne, `kernel-stub/` fournit un serveur HTTP Node.js
+autonome avec les contrats consommés par le backend : authentification et JWT
+RS256/JWKS, onboarding, organisations/approbations/plans/rôles, fichiers,
+produits/ventes, paiements, blockchain/wallets et notifications. Aucun conteneur
+supplémentaire n'est requis.
+
+Depuis `backend/kernel-stub/`, lancer :
+
+```bash
+node server.js
+```
+
+Le serveur lit automatiquement `.env.local` et, s'il existe,
+`.env.stub.local`. Il accepte les identifiants client configurés dans ces
+fichiers. Pour les variables répétées dans un fichier, la première occurrence
+est utilisée, comme par le chargeur d'environnement du backend. Il peuple les
+comptes, rôles, organisation et produit de démonstration au démarrage, puis
+conserve l'état dans `kernel-stub/data/state.json`.
+L'application doit utiliser `KSM_KERNEL_BASE_URL=http://localhost:8080`.
+
+Pour tester la connexion avec les données de l'application, exécuter aussi le
+seed Atelier `scripts/seed-test-data.sh`; ses fixtures comprennent
+`claire-lescure@yowpainter.test`. Le seed Kernel se fait automatiquement au
+démarrage; `scripts/seed-kernel-stub.sh` permet de le réappliquer.
+
+Ce service n'est pas le Kernel officiel : les réponses sont simulées, les
+paiements ne contactent aucun PSP et Kafka reste désactivé. Il écoute sur
+l'interface locale uniquement. Ne pas exposer ce service ni réutiliser ses
+identifiants hors du développement.
+
 ## Variables d'environnement
 
 ```bash
@@ -109,11 +141,8 @@ Pour backfiller `organization_id` sur artworks/produits/commandes existants :
 Cause la plus fréquente en local : la `ClientApplication` `yowpainter-backend` n'existe pas encore dans le kernel, ou le secret ne correspond pas.
 
 1. Vérifier les logs backend : `Kernel call failed on /api/auth/sign-up` avec message kernel (401 = credentials invalides).
-2. **Dev rapide** : dans `.env.local`, utiliser le client bootstrap kernel :
-   ```bash
-   KSM_KERNEL_CLIENT_ID=dev-platform-backend
-   KSM_KERNEL_API_KEY=dev-api-key
-   ```
+2. **Dev rapide** : dans `.env.local`, configurer `KSM_KERNEL_CLIENT_ID` et
+   `KSM_KERNEL_API_KEY` avec les identifiants du client bootstrap kernel.
 3. **Client dédié** : exécuter `.\scripts\bootstrap-kernel-client.ps1` (nécessite MFA activé sur `platform-admin` dans le kernel).
 4. Redémarrer le backend après modification de `.env.local`.
 
@@ -135,17 +164,13 @@ Cause la plus fréquente en local : la `ClientApplication` `yowpainter-backend` 
 Variables typiques :
 
 ```bash
-KSM_KERNEL_BASE_URL=http://localhost:8080
-KSM_KERNEL_CLIENT_ID=yowpainter-backend
-KSM_KERNEL_API_KEY=yowpainter-local-dev-secret-2026
-KSM_KERNEL_TENANT_ID=11111111-1111-1111-1111-111111111111
-KSM_KERNEL_JWK_SET_URI=http://localhost:8080/.well-known/jwks.json
-PORT=8090
+# Copier backend/.env.example vers backend/.env.local et définir les valeurs
+# KSM_KERNEL_* fournies par l'instance Kernel.
 ```
 
-- **Kernel** : `http://localhost:8080`
-- **YowPainter** : `http://localhost:8090` (Swagger : `/swagger-ui.html`)
-- **Frontend** : `NEXT_PUBLIC_API_URL=http://localhost:8090`
+- **Kernel** : `KSM_KERNEL_BASE_URL`
+- **YowPainter** : `http://localhost:${PORT:-8090}` (Swagger : `/swagger-ui.html`)
+- **Frontend** : configurer `NEXT_PUBLIC_API_URL` avec l'URL YowPainter réelle.
 
 ## Tests locaux
 

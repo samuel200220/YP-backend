@@ -32,6 +32,19 @@ public class RestExceptionHandler {
         return ResponseEntity.status(status).body(Map.of("message", message));
     }
 
+    /**
+     * Service distant injoignable (connexion refusee, delai depasse) : le plus souvent le Kernel
+     * qui ne tourne pas. Sans ce handler, l'utilisateur ne voit qu'un 500 « Internal Server Error ».
+     */
+    @ExceptionHandler(org.springframework.web.client.ResourceAccessException.class)
+    public ResponseEntity<Map<String, String>> handleRemoteServiceUnreachable(
+            org.springframework.web.client.ResourceAccessException ex) {
+        log.error("Service distant injoignable : {}", ex.getMessage());
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(Map.of("message", "Le service d'authentification (Kernel) est injoignable. "
+                        + "Verifiez qu'il est demarre, puis reessayez."));
+    }
+
     @ExceptionHandler(com.yowpainter.shared.kernel.KernelPermissionDeniedException.class)
     public ResponseEntity<Map<String, String>> handleKernelPermissionDenied(com.yowpainter.shared.kernel.KernelPermissionDeniedException ex) {
         return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", ex.getMessage()));
@@ -57,6 +70,16 @@ public class RestExceptionHandler {
             }
         }
         return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(Map.of("message", message));
+    }
+
+    @ExceptionHandler(com.yowpainter.modules.knowledge.domain.exception.KnowledgeWorkflowException.class)
+    public ResponseEntity<Map<String, String>> handleKnowledgeWorkflow(RuntimeException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message", ex.getMessage()));
+    }
+
+    @ExceptionHandler(com.yowpainter.modules.knowledge.domain.exception.KnowledgePermissionException.class)
+    public ResponseEntity<Map<String, String>> handleKnowledgePermission(RuntimeException ex) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", ex.getMessage()));
     }
 
     @ExceptionHandler(AccessDeniedException.class)

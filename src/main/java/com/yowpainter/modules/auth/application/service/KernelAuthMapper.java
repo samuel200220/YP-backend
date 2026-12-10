@@ -7,6 +7,7 @@ import com.yowpainter.modules.auth.infrastructure.adapter.in.web.dto.AuthRespons
 import com.yowpainter.shared.security.KernelAuthorityMapper;
 import com.yowpainter.shared.kernel.KernelOrganizationResolver;
 
+import java.net.URI;
 import java.util.List;
 import java.util.UUID;
 
@@ -15,9 +16,14 @@ final class KernelAuthMapper {
     private KernelAuthMapper() {
     }
 
-    static AuthResponse toAuthResponse(KernelAuthPort.KernelLoginResult loginResult, AppUser user) {
+    static AuthResponse toAuthResponse(
+            KernelAuthPort.KernelLoginResult loginResult,
+            AppUser user,
+            String kernelBaseUrl
+    ) {
         UUID organizationId = resolveOrganizationId(loginResult, user instanceof Artist artist ? artist : null);
         Boolean emailVerified = resolveEmailVerified(loginResult, user);
+        String resolvedKernelVerificationUrl = resolveKernelVerificationUrl(kernelBaseUrl);
         
         String regStatus = null;
         Boolean canAccessDashboard = true;
@@ -34,7 +40,7 @@ final class KernelAuthMapper {
                 pendingReason = "EMAIL_NOT_VERIFIED";
                 nextAction = "VERIFY_EMAIL";
                 refreshAllowed = true;
-                kernelVerificationUrl = "https://kernel-core.yowyob.com";
+                kernelVerificationUrl = resolvedKernelVerificationUrl;
             } else if ("EMAIL_VERIFIED".equalsIgnoreCase(regStatus)) {
                 canAccessDashboard = false;
                 pendingReason = "ORGANIZATION_NOT_CREATED";
@@ -72,7 +78,7 @@ final class KernelAuthMapper {
                 pendingReason = "EMAIL_NOT_VERIFIED";
                 nextAction = "VERIFY_EMAIL";
                 refreshAllowed = true;
-                kernelVerificationUrl = "https://kernel-core.yowyob.com";
+                kernelVerificationUrl = resolvedKernelVerificationUrl;
             }
         }
 
@@ -97,6 +103,17 @@ final class KernelAuthMapper {
                 .refreshAllowed(refreshAllowed)
                 .kernelVerificationUrl(kernelVerificationUrl)
                 .build();
+    }
+
+    private static String resolveKernelVerificationUrl(String kernelBaseUrl) {
+        if (kernelBaseUrl == null || kernelBaseUrl.isBlank()) {
+            return null;
+        }
+        URI uri = URI.create(kernelBaseUrl);
+        if (uri.getScheme() == null || uri.getRawAuthority() == null) {
+            throw new IllegalArgumentException("KSM_KERNEL_BASE_URL doit être une URL absolue.");
+        }
+        return uri.getScheme() + "://" + uri.getRawAuthority();
     }
 
     private static Boolean resolveEmailVerified(

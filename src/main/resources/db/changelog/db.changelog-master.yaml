@@ -4,3 +4,10 @@ databaseChangeLog:
   - include:
       file: db/changelog/public/V2__add_blockchain_wallet.sql
 
+  - include:
+      file: db/changelog/public/V3__knowledge_module.sql
+
+  - include:
+      file: db/changelog/public/V4__knowledge_moderation.sql
+  - include:
+      file: db/changelog/public/V5__ensure_artist_geolocation.sql

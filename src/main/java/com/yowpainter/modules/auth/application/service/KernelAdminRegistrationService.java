@@ -1,5 +1,6 @@
 package com.yowpainter.modules.auth.application.service;
 
+import com.yowpainter.config.KernelProperties;
 import com.yowpainter.modules.artist.domain.port.out.ArtistRepositoryPort;
 import com.yowpainter.modules.auth.application.port.out.KernelAuthPort;
 import com.yowpainter.modules.auth.domain.model.AppUser;
@@ -34,6 +35,7 @@ public class KernelAdminRegistrationService {
     private final AppUserRepositoryPort userRepository;
     private final ArtistRepositoryPort artistRepository;
     private final PasswordEncoder passwordEncoder;
+    private final KernelProperties kernelProperties;
 
     @Transactional
     public AuthResponse loginAdmin(LoginRequest request) {
@@ -43,7 +45,7 @@ public class KernelAdminRegistrationService {
                     request.getPassword()
             );
             AppUser admin = ensureLocalAdminProfile(loginResult);
-            return KernelAuthMapper.toAuthResponse(loginResult, admin);
+            return KernelAuthMapper.toAuthResponse(loginResult, admin, kernelProperties.baseUrl());
         } catch (KernelClientException ex) {
             throw new IllegalArgumentException(
                     ex.getMessage() != null ? ex.getMessage() : "Email ou mot de passe invalide"
@@ -95,7 +97,7 @@ public class KernelAdminRegistrationService {
                 admin = userRepository.save(admin);
             }
 
-            return KernelAuthMapper.toAuthResponse(session, admin);
+            return KernelAuthMapper.toAuthResponse(session, admin, kernelProperties.baseUrl());
         } catch (KernelClientException ex) {
             throw new IllegalArgumentException(
                     ex.getMessage() != null ? ex.getMessage() : "Echec inscription administrateur via le kernel"

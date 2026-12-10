@@ -64,7 +64,11 @@ public class KernelBuyerRegistrationService {
                     .build();
             userRepository.save(buyer);
 
-            AuthResponse response = KernelAuthMapper.toAuthResponse(signup, buyer);
+            AuthResponse response = KernelAuthMapper.toAuthResponse(
+                    signup,
+                    buyer,
+                    kernelProperties.baseUrl()
+            );
             response.setMessage(buildRegistrationMessage(signup));
             if (Boolean.FALSE.equals(signup.emailVerified())) {
                 response.setAccessToken(null);

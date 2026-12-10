@@ -10,6 +10,8 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.experimental.SuperBuilder;
 
+import java.util.Arrays;
+import java.util.List;
 import java.util.UUID;
 
 @Entity
@@ -52,4 +54,35 @@ public class Artist extends AppUser {
 
     @Column(name = "payout_network")
     private String payoutNetwork;
+
+    /** Specialites separees par des virgules (ex: "Peinture a l'huile,Aquarelle"). */
+    @Column(columnDefinition = "TEXT")
+    private String specialties;
+
+    /** Coordonnees pour la carte interactive des peintres (WGS84). */
+    private Double latitude;
+    private Double longitude;
+
+    public List<String> getSpecialtyList() {
+        if (specialties == null || specialties.isBlank()) {
+            return List.of();
+        }
+        return Arrays.stream(specialties.split(",")).map(String::trim).filter(s -> !s.isEmpty()).toList();
+    }
+
+    public void setSpecialtyList(List<String> values) {
+        this.specialties = values == null || values.isEmpty() ? null
+                : String.join(",", values.stream()
+                        .filter(v -> v != null && !v.isBlank())
+                        .map(v -> v.trim().replace(",", " "))
+                        .distinct()
+                        .toList());
+        if (this.specialties != null && this.specialties.isBlank()) {
+            this.specialties = null;
+        }
+    }
+
+    public boolean hasCoordinates() {
+        return latitude != null && longitude != null;
+    }
 }

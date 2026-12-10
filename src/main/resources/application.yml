@@ -1,9 +1,6 @@
 server:
   port: ${PORT:8090}
   max-http-request-header-size: 65536
-  error:
-    include-message: always
-
 spring:
   application:
     name: yowpainter-api
@@ -49,14 +46,18 @@ spring:
     port: ${MAIL_PORT:587}
     username: ${MAIL_USERNAME:}
     password: ${MAIL_PASSWORD:}
+    from: ${MAIL_FROM:noreply@yowpainter.com}
 
     properties:
       mail:
         smtp:
-          auth: true
+          auth: ${MAIL_SMTP_AUTH:true}
 
           starttls:
-            enable: true
+            enable: ${MAIL_SMTP_STARTTLS_ENABLE:true}
+  web:
+    error:
+      include-message: always
 
 # ======================================================
 # KERNEL
@@ -109,6 +110,8 @@ ksm:
 
 app:
   frontend-url: ${FRONTEND_URL:http://localhost:3000}
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000,http://*.localhost:3000,http://localhost:3001,http://*.localhost:3001,https://yp-frontend.vercel.app,https://*.yp-frontend.vercel.app}
 
   # URL publique du backend : le kernel l'utilise pour notifier l'issue d'un
   # paiement sur /api/payment/callback. Doit etre joignable depuis le kernel.
@@ -139,3 +142,6 @@ springdoc:
 
   swagger-ui:
     path: /swagger-ui.html
+
+jwt:
+  refresh-expiration: ${JWT_REFRESH_EXPIRATION:604800000}

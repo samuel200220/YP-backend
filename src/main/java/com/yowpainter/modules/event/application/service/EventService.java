@@ -416,6 +416,7 @@ public class EventService {
         }
     }
 
+    @Transactional(readOnly = true)
     public List<ReservationResponse> getEventReservations(UUID eventId, String artistEmail) {
         Event event = eventRepository.findById(eventId).orElseThrow();
         Artist artist = artistRepository.findByEmail(artistEmail).orElseThrow();

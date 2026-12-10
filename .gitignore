@@ -2,7 +2,6 @@
 .env
 .env.local
 .env.*.local
-application-local.yml
 application-local.properties
 application-dev.yml
 application-dev.properties
@@ -54,6 +53,9 @@ desktop.ini
 
 # SQL / DB
 *.sql
+# Migrations Liquibase et seed de test : versionnes
+!src/main/resources/db/changelog/**/*.sql
+!scripts/seed-test-data.sql
 *.sqlite
 data/
 
@@ -67,3 +69,7 @@ main.pdf
 
 rapportFinal.pdf
 *.txt
+
+# Kernel stub (etat local)
+kernel-stub/data/
+kernel-stub/node_modules/

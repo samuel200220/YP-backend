@@ -44,9 +44,11 @@ public class ArtistService {
 
     public List<ArtistResponse> searchArtists(String query) {
         // Simple search logic for MVP
+        String needle = query.toLowerCase();
         return artistRepository.findAll().stream()
-                .filter(a -> a.getArtistName().toLowerCase().contains(query.toLowerCase()) || 
-                             a.getSlug().toLowerCase().contains(query.toLowerCase()))
+                .filter(a -> (a.getArtistName() != null && a.getArtistName().toLowerCase().contains(needle))
+                        || (a.getSlug() != null && a.getSlug().toLowerCase().contains(needle))
+                        || a.getSpecialtyList().stream().anyMatch(sp -> sp.toLowerCase().contains(needle)))
                 .map(this::mapToResponse)
                 .collect(Collectors.toList());
     }
@@ -133,6 +135,16 @@ public class ArtistService {
         artist.setBio(request.getBio());
         artist.setBannerUrl(request.getBannerUrl());
         artist.setLocation(request.getLocation());
+        if (request.getSpecialties() != null) {
+            artist.setSpecialtyList(request.getSpecialties());
+        }
+        if ((request.getLatitude() == null) != (request.getLongitude() == null)) {
+            throw new IllegalArgumentException("Latitude et longitude doivent etre renseignees ensemble");
+        }
+        if (request.getLatitude() != null) {
+            artist.setLatitude(request.getLatitude());
+            artist.setLongitude(request.getLongitude());
+        }
 
         return mapToResponse(artistRepository.save(artist));
     }
@@ -174,6 +186,9 @@ public class ArtistService {
                 .bannerUrl(com.yowpainter.shared.utils.UrlSanitizer.sanitizeFileUrl(artist.getBannerUrl()))
                 .location(artist.getLocation())
                 .status(artist.getStatus())
+                .specialties(artist.getSpecialtyList())
+                .latitude(artist.getLatitude())
+                .longitude(artist.getLongitude())
                 .build();
     }
 }

@@ -98,7 +98,11 @@ public class KernelArtistRegistrationService {
                 artistRepository.save(artist);
             }
 
-            AuthResponse response = KernelAuthMapper.toAuthResponse(signup, artist);
+            AuthResponse response = KernelAuthMapper.toAuthResponse(
+                    signup,
+                    artist,
+                    kernelProperties.baseUrl()
+            );
             response.setMessage(buildRegistrationMessage(signup, artist));
             if (Boolean.FALSE.equals(signup.emailVerified())) {
                 response.setAccessToken(null);

@@ -1,6 +1,9 @@
 package com.yowpainter.modules.admin.infrastructure.adapter.in.web;
 
 import com.yowpainter.modules.admin.application.service.ArtistApprovalService;
+import com.yowpainter.modules.admin.application.service.AuditLogService;
+import com.yowpainter.modules.admin.infrastructure.adapter.in.web.dto.AuditLogResponse;
+import com.yowpainter.modules.knowledge.infrastructure.adapter.in.web.dto.PageResponse;
 import com.yowpainter.modules.admin.infrastructure.adapter.in.web.dto.ApproveArtistMfaRequest;
 import com.yowpainter.modules.admin.infrastructure.adapter.in.web.dto.ApproveArtistMfaResponse;
 import com.yowpainter.modules.admin.infrastructure.adapter.in.web.dto.ApproveArtistRequest;
@@ -29,6 +32,7 @@ public class AdminController {
 
     private final com.yowpainter.modules.admin.application.service.AdminService adminService;
     private final ArtistApprovalService artistApprovalService;
+    private final AuditLogService auditLogService;
     private final AuthenticatedUserResolver authenticatedUserResolver;
 
     @GetMapping("/artists/pending")
@@ -56,11 +60,15 @@ public class AdminController {
     @PostMapping("/artists/{id}/approve/confirm")
     @Operation(summary = "Confirmer le code MFA pour finaliser l'approbation de l'artiste")
     public ResponseEntity<ApproveArtistMfaResponse> confirmApproveArtist(
+            Authentication authentication,
             @PathVariable UUID id,
             @RequestBody ApproveArtistMfaRequest request
     ) {
         try {
-            return ResponseEntity.ok(artistApprovalService.confirmApproveArtist(id, request));
+            ApproveArtistMfaResponse response = artistApprovalService.confirmApproveArtist(id, request);
+            auditLogService.record(authenticatedUserResolver.requireUser(authentication),
+                    "ARTIST_APPROVED", "ARTIST", id, null);
+            return ResponseEntity.ok(response);
         } catch (IllegalArgumentException ex) {
             return ResponseEntity.badRequest().body(ApproveArtistMfaResponse.builder()
                     .status("ERROR")
@@ -72,11 +80,15 @@ public class AdminController {
     @PostMapping("/artists/{id}/reject")
     @Operation(summary = "Refuser une demande artiste")
     public ResponseEntity<ArtistApprovalResponse> rejectArtist(
+            Authentication authentication,
             @PathVariable UUID id,
             @RequestBody(required = false) RejectArtistRequest request
     ) {
         try {
-            return ResponseEntity.ok(artistApprovalService.rejectArtist(id, request));
+            ArtistApprovalResponse response = artistApprovalService.rejectArtist(id, request);
+            auditLogService.record(authenticatedUserResolver.requireUser(authentication),
+                    "ARTIST_REJECTED", "ARTIST", id, null);
+            return ResponseEntity.ok(response);
         } catch (IllegalArgumentException ex) {
             return ResponseEntity.badRequest().build();
         }
@@ -90,9 +102,12 @@ public class AdminController {
 
     @PatchMapping("/tenants/{id}/status")
     @Operation(summary = "Activer ou suspendre un tenant")
-    public ResponseEntity<Void> updateTenantStatus(@PathVariable UUID id, @RequestParam String status) {
+    public ResponseEntity<Void> updateTenantStatus(Authentication authentication, @PathVariable UUID id,
+                                                   @RequestParam String status) {
         try {
             adminService.updateTenantStatus(id, status);
+            auditLogService.record(authenticatedUserResolver.requireUser(authentication),
+                    "TENANT_STATUS_CHANGED", "ARTIST", id, status);
             return ResponseEntity.ok().build();
         } catch (IllegalArgumentException e) {
             return ResponseEntity.notFound().build();
@@ -107,9 +122,11 @@ public class AdminController {
 
     @DeleteMapping("/users/{id}")
     @Operation(summary = "Supprimer definitivement un utilisateur")
-    public ResponseEntity<Void> deleteUser(@PathVariable UUID id) {
+    public ResponseEntity<Void> deleteUser(Authentication authentication, @PathVariable UUID id) {
         try {
             adminService.deleteUser(id);
+            auditLogService.record(authenticatedUserResolver.requireUser(authentication),
+                    "USER_DELETED", "USER", id, null);
             return ResponseEntity.noContent().build();
         } catch (IllegalArgumentException e) {
             return ResponseEntity.notFound().build();
@@ -123,10 +140,14 @@ public class AdminController {
     }
 
     @GetMapping("/logs")
-    @Operation(summary = "Consulter les logs d'audit (Mock)")
-    public ResponseEntity<List<String>> getAuditLogs() {
-        // En attente d'implémentation de la table AuditLog
-        return ResponseEntity.ok(List.of("Fonctionnalité en cours de développement"));
+    @Operation(summary = "Consulter le journal d'audit (du plus recent au plus ancien)",
+            description = "Filtres optionnels : action (ex: KNOWLEDGE_SHEET_APPROVED), targetType (ex: KNOWLEDGE_SHEET).")
+    public ResponseEntity<PageResponse<AuditLogResponse>> getAuditLogs(
+            @RequestParam(required = false) String action,
+            @RequestParam(required = false) String targetType,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "50") int size) {
+        return ResponseEntity.ok(auditLogService.search(action, targetType, page, size));
     }
 
     @GetMapping("/me")

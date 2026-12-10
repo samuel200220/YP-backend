@@ -48,26 +48,70 @@ services:
         sync: false
       - key: KSM_KERNEL_JWK_SET_URI
         sync: false
+      - key: KSM_KERNEL_DEFAULT_PLAN_CODE
+        value: COMMERCE
+      - key: KSM_KERNEL_DEFAULT_CURRENCY
+        value: XAF
+      - key: KSM_KERNEL_SIGNUP_PLATFORM_ORG_CODE
+        value: yow-painter
       - key: KSM_KERNEL_BOOTSTRAP_ADMIN_USERNAME
         sync: false
       - key: KSM_KERNEL_BOOTSTRAP_ADMIN_PASSWORD
+        sync: false
+      - key: KSM_KERNEL_BOOTSTRAP_CLIENT_ID
+        sync: false
+      - key: KSM_KERNEL_BOOTSTRAP_API_KEY
+        sync: false
+      - key: KSM_KERNEL_SYSTEM_USER_EMAIL
+        sync: false
+      - key: KSM_KERNEL_SYSTEM_USER_PASSWORD
         sync: false
 
       # Frontend (CORS + liens e-mail)
       - key: FRONTEND_URL
         sync: false
+      - key: BACKEND_URL
+        sync: false
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false
 
       # E-mail (optionnel)
+      - key: MAIL_HOST
+        value: smtp.gmail.com
+      - key: MAIL_PORT
+        value: 587
       - key: MAIL_USERNAME
         sync: false
       - key: MAIL_PASSWORD
         sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: MAIL_SMTP_AUTH
+        value: "true"
+      - key: MAIL_SMTP_STARTTLS_ENABLE
+        value: "true"
+
+      # Paiement et sessions
+      - key: PAYMENT_PROVIDER
+        sync: false
+      - key: PAYMENT_METHOD
+        sync: false
+      - key: JWT_REFRESH_EXPIRATION
+        value: "604800000"
 
       # Prod
       - key: KSM_KERNEL_AUTO_PROVISION_ARTISTS
         value: "false"
+      - key: KSM_KERNEL_LEGACY_MIGRATION_ENABLED
+        value: "false"
       - key: KSM_KERNEL_KAFKA_ENABLED
         value: "false"
+      - key: KSM_KERNEL_KAFKA_BOOTSTRAP_SERVERS
+        sync: false
+      - key: KSM_KERNEL_KAFKA_TOPIC
+        value: iwm.events.business
+      - key: KSM_KERNEL_KAFKA_GROUP_ID
+        value: yowpainter-backend
 
 databases:
   - name: yowpainter-db
