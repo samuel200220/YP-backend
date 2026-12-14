@@ -163,15 +163,47 @@ app:
 
 > Aucun identifiant PSP n'est configuré ici : les secrets des fournisseurs de paiement vivent **dans le kernel**, jamais dans YowPainter.
 
-### Lancement
+### Lancement en local
+
+Prérequis en plus : Docker, Node.js 20+, le dépôt `YP-Frontend` placé à côté de `YP-backend`,
+et `.env.local` (copie de `.env.example`).
+
 ```bash
-mvn clean install
-mvn spring-boot:run
+bash scripts/demarrer.sh   # base, Redis, faux kernel, backend, frontend (1 à 2 minutes)
+bash scripts/arreter.sh    # tout arrêter (les données sont conservées)
 ```
+
+`demarrer.sh` arrête d'abord ce qui tourne sur les ports 3000, 8080 et 8090, puis lance les services
+en arrière-plan (journaux dans `/tmp/yowpainter-logs`). Pour voir le backend dans son terminal :
+`bash scripts/backend.sh`.
+
+Les scripts utilisent `docker start` sur les conteneurs existants : le nom `yowpainter_redis` peut
+déjà appartenir à un autre projet Compose, et `docker compose up` échoue alors sur ce conflit.
+
+### Réglages de `.env.local`
+
+| Variable | Effet |
+|---|---|
+| `KSM_KERNEL_AUTO_PROVISION_ARTISTS=false` | Chaque nouveau peintre attend la validation de l'administrateur |
+| `GEMINI_API_KEY` | Correction des devoirs par Gemini (palier gratuit, clé sur https://aistudio.google.com/apikey) |
+| `ANTHROPIC_API_KEY` ou `ATELIER_AI_ENABLED=true` | Correction par Claude (payante) |
+
+Sans clé, les devoirs sont contrôlés automatiquement. Avec le palier gratuit de Gemini, Google peut
+utiliser les contenus envoyés (dessins, textes des fiches) pour améliorer ses produits.
+
+### Données de démonstration
+
+```bash
+bash scripts/seed-test-data.sh            # peintres, fiches et roadmaps de base
+node scripts/seed-pending-painters.mjs    # peintres en attente de validation
+python3 scripts/seed-contenu.py           # 50 fiches, boutique, soirées, actualités (Pillow requis)
+```
+
+Le détail des modifications récentes est dans [.agents.md](.agents.md).
 
 ## 📖 API Documentation
 Une fois l'application lancée, la documentation interactive Swagger est accessible à l'adresse :
-`http://localhost:8080/swagger-ui.html`
+`http://localhost:8090/swagger-ui.html`
 
 ---
 *YowPainter - Propulsant la nouvelle génération d'artistes.*

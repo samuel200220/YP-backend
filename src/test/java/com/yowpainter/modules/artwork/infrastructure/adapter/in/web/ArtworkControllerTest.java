@@ -226,6 +226,7 @@ class ArtworkControllerTest {
                 .password("Pass123")
                 .role(role)
                 .artistName(artistName)
+                .paintingInfo("Peinture a l'huile, portraits et paysages impressionnistes")
                 .slug(slug)
                 .build();
         MvcResult result = mockMvc.perform(post("/api/auth/register")

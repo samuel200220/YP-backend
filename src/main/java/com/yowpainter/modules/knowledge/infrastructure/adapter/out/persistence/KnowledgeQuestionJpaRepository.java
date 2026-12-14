@@ -12,16 +12,16 @@ public interface KnowledgeQuestionJpaRepository extends JpaRepository<KnowledgeQ
 
     List<KnowledgeQuestion> findAllByOrderByCreatedAtDesc();
 
-    @Query("SELECT q FROM KnowledgeQuestion q WHERE q.sheetId IS NULL AND q.roadmapId IS NULL ORDER BY q.createdAt DESC")
+    @Query("SELECT q FROM KnowledgeQuestion q WHERE q.answerText IS NULL AND q.sheetId IS NULL AND q.roadmapId IS NULL ORDER BY q.createdAt DESC")
     List<KnowledgeQuestion> findPending();
 
-    @Query("SELECT q FROM KnowledgeQuestion q WHERE q.sheetId IS NOT NULL OR q.roadmapId IS NOT NULL ORDER BY q.createdAt DESC")
+    @Query("SELECT q FROM KnowledgeQuestion q WHERE q.answerText IS NOT NULL OR q.sheetId IS NOT NULL OR q.roadmapId IS NOT NULL ORDER BY q.createdAt DESC")
     List<KnowledgeQuestion> findAnswered();
 
-    @Query("SELECT COUNT(q) FROM KnowledgeQuestion q WHERE q.sheetId IS NULL AND q.roadmapId IS NULL")
+    @Query("SELECT COUNT(q) FROM KnowledgeQuestion q WHERE q.answerText IS NULL AND q.sheetId IS NULL AND q.roadmapId IS NULL")
     long countPending();
 
     @Query("SELECT COUNT(q) FROM KnowledgeQuestion q WHERE q.answeredBy = :artistId "
-            + "AND (q.sheetId IS NOT NULL OR q.roadmapId IS NOT NULL)")
+            + "AND (q.answerText IS NOT NULL OR q.sheetId IS NOT NULL OR q.roadmapId IS NOT NULL)")
     long countAnsweredBy(@Param("artistId") UUID artistId);
 }

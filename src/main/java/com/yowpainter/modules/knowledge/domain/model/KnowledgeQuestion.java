@@ -8,7 +8,7 @@ import java.time.LocalDateTime;
 import java.util.UUID;
 
 /**
- * Question posee par un visiteur (anonyme). Elle est repondue quand un artiste la relie
+ * Question posee par un visiteur (anonyme). Un artiste y repond par un texte, ou en la reliant
  * a une fiche ou a une roadmap ; si ce contenu est supprime, elle redevient en attente
  * (cle etrangere ON DELETE SET NULL).
  */
@@ -31,6 +31,10 @@ public class KnowledgeQuestion {
     @Column(name = "author_name", length = 100)
     private String authorName;
 
+    /** Reponse redigee directement par un peintre, sans fiche ni roadmap. */
+    @Column(name = "answer_text", length = 2000)
+    private String answerText;
+
     @Column(name = "sheet_id")
     private UUID sheetId;
 
@@ -48,7 +52,7 @@ public class KnowledgeQuestion {
     private LocalDateTime createdAt;
 
     public boolean isAnswered() {
-        return sheetId != null || roadmapId != null;
+        return answerText != null || sheetId != null || roadmapId != null;
     }
 
     public QuestionStatus getStatus() {

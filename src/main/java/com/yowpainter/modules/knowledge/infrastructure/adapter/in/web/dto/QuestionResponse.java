@@ -14,6 +14,7 @@ public class QuestionResponse {
     private String text;
     private String authorName;
     private QuestionStatus status;
+    private String answerText;
     private UUID sheetId;
     private String sheetSlug;
     private UUID roadmapId;

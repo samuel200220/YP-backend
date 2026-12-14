@@ -22,6 +22,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import static com.yowpainter.modules.knowledge.application.service.KnowledgeWorkflowRules.requireActiveArtist;
 import static com.yowpainter.modules.knowledge.application.service.KnowledgeWorkflowRules.trimToNull;
@@ -74,15 +75,21 @@ public class KnowledgeQuestionService {
      */
     @Transactional
     public QuestionResponse link(Artist artist, UUID questionId, QuestionLinkRequest request) {
-        if ((request.getSheetId() == null) == (request.getRoadmapId() == null)) {
-            throw new IllegalArgumentException("Indiquez soit sheetId, soit roadmapId");
+        String answerText = trimToNull(request.getAnswerText()) == null ? null : request.getAnswerText().strip();
+        long answers = Stream.of(answerText, request.getSheetId(), request.getRoadmapId())
+                .filter(Objects::nonNull)
+                .count();
+        if (answers != 1) {
+            throw new IllegalArgumentException("Indiquez une seule reponse : un texte, sheetId ou roadmapId");
         }
         requireActiveArtist(artist);
         KnowledgeQuestion question = requireQuestion(questionId);
         if (question.isAnswered()) {
             throw new KnowledgeWorkflowException("Cette question a deja recu une reponse");
         }
-        if (request.getSheetId() != null) {
+        if (answerText != null) {
+            question.setAnswerText(answerText);
+        } else if (request.getSheetId() != null) {
             KnowledgeSheet sheet = sheetRepository.findById(request.getSheetId())
                     .orElseThrow(() -> new IllegalArgumentException("Fiche introuvable : " + request.getSheetId()));
             if (!Objects.equals(sheet.getAuthorId(), artist.getId())) {
@@ -120,12 +127,13 @@ public class KnowledgeQuestionService {
                 : sheetRepository.findById(question.getSheetId()).filter(KnowledgeSheet::isPublished).orElse(null);
         KnowledgeRoadmap roadmap = question.getRoadmapId() == null ? null
                 : roadmapRepository.findById(question.getRoadmapId()).filter(KnowledgeRoadmap::isPublished).orElse(null);
-        boolean answered = sheet != null || roadmap != null;
+        boolean answered = question.getAnswerText() != null || sheet != null || roadmap != null;
         return QuestionResponse.builder()
                 .id(question.getId())
                 .text(question.getText())
                 .authorName(question.getAuthorName())
                 .status(answered ? QuestionStatus.ANSWERED : QuestionStatus.PENDING)
+                .answerText(question.getAnswerText())
                 .sheetId(sheet != null ? sheet.getId() : null)
                 .sheetSlug(sheet != null ? sheet.getSlug() : null)
                 .roadmapId(roadmap != null ? roadmap.getId() : null)
@@ -145,6 +153,7 @@ public class KnowledgeQuestionService {
                 .text(question.getText())
                 .authorName(question.getAuthorName())
                 .status(question.getStatus())
+                .answerText(question.getAnswerText())
                 .sheetId(question.getSheetId())
                 .sheetSlug(sheetSlug)
                 .roadmapId(question.getRoadmapId())

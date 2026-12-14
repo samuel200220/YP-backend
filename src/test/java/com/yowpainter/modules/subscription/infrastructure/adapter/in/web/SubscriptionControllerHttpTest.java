@@ -44,7 +44,7 @@ class SubscriptionControllerHttpTest {
         when(artistRepository.findByEmail("artist@example.test")).thenReturn(Optional.of(
                 Artist.builder().id(UUID.fromString("44444444-4444-4444-4444-444444444444"))
                         .email("artist@example.test").passwordHash("unused").role(UserRole.ROLE_ARTIST)
-                        .artistName("Artist").slug("artist").build()));
+                        .artistName("Artist").slug("artist").status("ACTIVE").build()));
         when(userRepository.findByEmail("buyer@example.test")).thenReturn(Optional.of(
                 AppUser.builder().id(UUID.randomUUID()).email("buyer@example.test")
                         .passwordHash("unused").role(UserRole.ROLE_BUYER).build()));

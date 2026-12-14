@@ -1,0 +1,699 @@
+{
+ "croquis-preparatoire": {
+  "kind": "LINE",
+  "title": "3 traits rapides",
+  "instructions": "Crayon : tracez 3 longs traits, sans repasser.\nIls ne doivent pas se toucher.",
+  "criteria": [
+   "Crayon : tracez 3 longs traits, sans repasser.",
+   "Ils ne doivent pas se toucher."
+  ],
+  "colors": [
+   "Noir d’ivoire"
+  ],
+  "minItems": 3
+ },
+ "echelle-de-valeurs": {
+  "kind": "DRAWING",
+  "title": "3 valeurs de gris",
+  "instructions": "Dessinez 3 carrés côte à côte (Rectangle).\nRemplissez-les à 100 %, 50 % puis 20 % d'opacité.",
+  "criteria": [
+   "Dessinez 3 carrés côte à côte (Rectangle).",
+   "Remplissez-les à 100 %, 50 % puis 20 % d'opacité."
+  ],
+  "colors": [
+   "Noir d’ivoire"
+  ],
+  "minItems": 0
+ },
+ "perspective-lineaire": {
+  "kind": "DRAWING",
+  "title": "Une route qui fuit",
+  "instructions": "Ligne : tracez l'horizon.\nLigne : tracez les 2 bords d'une route qui se rejoignent sur l'horizon.",
+  "criteria": [
+   "Ligne : tracez l'horizon.",
+   "Ligne : tracez les 2 bords d'une route qui se rejoignent sur l'horizon."
+  ],
+  "colors": [
+   "Noir d’ivoire"
+  ],
+  "minItems": 0
+ },
+ "regle-des-tiers": {
+  "kind": "DRAWING",
+  "title": "La grille des tiers",
+  "instructions": "Ligne : tracez 2 lignes horizontales.\nLigne : tracez 2 lignes verticales, aux tiers de la toile.",
+  "criteria": [
+   "Ligne : tracez 2 lignes horizontales.",
+   "Ligne : tracez 2 lignes verticales, aux tiers de la toile."
+  ],
+  "colors": [
+   "Noir d’ivoire"
+  ],
+  "minItems": 0
+ },
+ "linogravure": {
+  "kind": "DRAWING",
+  "title": "Un motif en noir",
+  "instructions": "Dessinez une feuille d'arbre (Pinceau).\nRemplissez-en la moitié et hachurez l'autre.",
+  "criteria": [
+   "Dessinez une feuille d'arbre (Pinceau).",
+   "Remplissez-en la moitié et hachurez l'autre."
+  ],
+  "colors": [
+   "Noir d’ivoire"
+  ],
+  "minItems": 0
+ },
+ "encaustique": {
+  "kind": "DRAWING",
+  "title": "3 touches épaisses",
+  "instructions": "Pinceau, grosse taille.\nPosez des touches d'Ocre, puis de Sienne par-dessus.",
+  "criteria": [
+   "Pinceau, grosse taille.",
+   "Posez des touches d'Ocre, puis de Sienne par-dessus."
+  ],
+  "colors": [
+   "Ocre jaune",
+   "Terre de Sienne brûlée"
+  ],
+  "minItems": 0
+ },
+ "essence-terebenthine": {
+  "kind": "MIX",
+  "title": "Le brun d'ébauche",
+  "instructions": "Onglet « Mélanger » : 3 parts de Terre de Sienne brûlée + 1 part de Bleu outremer.\nCliquez « Peindre avec cette couleur ».\nDessinez un grand rond plein (Cercle puis Remplir).",
+  "criteria": [
+   "Onglet « Mélanger » : 3 parts de Terre de Sienne brûlée + 1 part de Bleu outremer.",
+   "Cliquez « Peindre avec cette couleur ».",
+   "Dessinez un grand rond plein (Cercle puis Remplir)."
+  ],
+  "colors": [
+   "Terre de Sienne brûlée",
+   "Bleu outremer"
+  ],
+  "minItems": 0
+ },
+ "gouache": {
+  "kind": "DRAWING",
+  "title": "3 aplats opaques",
+  "instructions": "Dessinez un carré, un rond et un triangle.\nRemplissez : Rouge, Jaune, Bleu (100 % d'opacité).",
+  "criteria": [
+   "Dessinez un carré, un rond et un triangle.",
+   "Remplissez : Rouge, Jaune, Bleu (100 % d'opacité)."
+  ],
+  "colors": [
+   "Rouge de cadmium",
+   "Jaune de cadmium",
+   "Bleu outremer"
+  ],
+  "minItems": 0
+ },
+ "gras-sur-maigre": {
+  "kind": "DRAWING",
+  "title": "3 couches",
+  "instructions": "Dessinez 3 bandes avec le Pinceau.\nOpacité : 20 %, puis 50 %, puis 100 %.",
+  "criteria": [
+   "Dessinez 3 bandes avec le Pinceau.",
+   "Opacité : 20 %, puis 50 %, puis 100 %."
+  ],
+  "colors": [
+   "Terre de Sienne brûlée"
+  ],
+  "minItems": 0
+ },
+ "huile-de-lin": {
+  "kind": "MIX",
+  "title": "Un orangé chaud",
+  "instructions": "Onglet « Mélanger » : 2 parts de Ocre jaune + 1 part de Rouge de cadmium.\nCliquez « Peindre avec cette couleur ».\nDessinez un grand rond plein (Cercle puis Remplir).",
+  "criteria": [
+   "Onglet « Mélanger » : 2 parts de Ocre jaune + 1 part de Rouge de cadmium.",
+   "Cliquez « Peindre avec cette couleur ».",
+   "Dessinez un grand rond plein (Cercle puis Remplir)."
+  ],
+  "colors": [
+   "Ocre jaune",
+   "Rouge de cadmium"
+  ],
+  "minItems": 0
+ },
+ "medium-a-peindre": {
+  "kind": "MIX",
+  "title": "Un vert frais",
+  "instructions": "Onglet « Mélanger » : 2 parts de Vert émeraude + 1 part de Jaune de cadmium.\nCliquez « Peindre avec cette couleur ».\nDessinez un grand rond plein (Cercle puis Remplir).",
+  "criteria": [
+   "Onglet « Mélanger » : 2 parts de Vert émeraude + 1 part de Jaune de cadmium.",
+   "Cliquez « Peindre avec cette couleur ».",
+   "Dessinez un grand rond plein (Cercle puis Remplir)."
+  ],
+  "colors": [
+   "Vert émeraude",
+   "Jaune de cadmium"
+  ],
+  "minItems": 0
+ },
+ "pastel-sec": {
+  "kind": "LINE",
+  "title": "5 hachures",
+  "instructions": "Crayon : tracez 5 traits parallèles.\nIls ne doivent pas se toucher.",
+  "criteria": [
+   "Crayon : tracez 5 traits parallèles.",
+   "Ils ne doivent pas se toucher."
+  ],
+  "colors": [
+   "Alizarine cramoisie"
+  ],
+  "minItems": 5
+ },
+ "peinture-acrylique": {
+  "kind": "DRAWING",
+  "title": "Clair sur sombre",
+  "instructions": "Dessinez un rond Bleu et remplissez-le.\nAjoutez dessus un petit rond Jaune rempli.",
+  "criteria": [
+   "Dessinez un rond Bleu et remplissez-le.",
+   "Ajoutez dessus un petit rond Jaune rempli."
+  ],
+  "colors": [
+   "Bleu outremer",
+   "Jaune de cadmium"
+  ],
+  "minItems": 0
+ },
+ "tempera-a-l-oeuf": {
+  "kind": "DRAWING",
+  "title": "Une boule hachurée",
+  "instructions": "Dessinez un cercle.\nOmbrez un côté avec de fines hachures (Crayon), sans remplir.",
+  "criteria": [
+   "Dessinez un cercle.",
+   "Ombrez un côté avec de fines hachures (Crayon), sans remplir."
+  ],
+  "colors": [
+   "Terre de Sienne brûlée"
+  ],
+  "minItems": 0
+ },
+ "vernis-final": {
+  "kind": "DRAWING",
+  "title": "Terne et éclatant",
+  "instructions": "Dessinez 2 carrés.\nRemplissez l'un à 40 %, l'autre à 100 % d'opacité.",
+  "criteria": [
+   "Dessinez 2 carrés.",
+   "Remplissez l'un à 40 %, l'autre à 100 % d'opacité."
+  ],
+  "colors": [
+   "Rouge de cadmium"
+  ],
+  "minItems": 0
+ },
+ "collage": {
+  "kind": "DRAWING",
+  "title": "3 formes superposées",
+  "instructions": "Dessinez un rectangle Rouge, un triangle Bleu et un rond Ocre.\nFaites-les se chevaucher.",
+  "criteria": [
+   "Dessinez un rectangle Rouge, un triangle Bleu et un rond Ocre.",
+   "Faites-les se chevaucher."
+  ],
+  "colors": [
+   "Rouge de cadmium",
+   "Bleu outremer",
+   "Ocre jaune"
+  ],
+  "minItems": 0
+ },
+ "couteau-a-peindre": {
+  "kind": "DRAWING",
+  "title": "4 touches au couteau",
+  "instructions": "Calligraphie, grosse taille.\nPosez 2 touches Vert et 2 touches Ocre.",
+  "criteria": [
+   "Calligraphie, grosse taille.",
+   "Posez 2 touches Vert et 2 touches Ocre."
+  ],
+  "colors": [
+   "Vert émeraude",
+   "Ocre jaune"
+  ],
+  "minItems": 0
+ },
+ "entretien-des-pinceaux": {
+  "kind": "LINE",
+  "title": "4 traits réguliers",
+  "instructions": "Pinceau : tracez 4 traits horizontaux de même épaisseur.\nIls ne doivent pas se toucher.",
+  "criteria": [
+   "Pinceau : tracez 4 traits horizontaux de même épaisseur.",
+   "Ils ne doivent pas se toucher."
+  ],
+  "colors": [
+   "Noir d’ivoire"
+  ],
+  "minItems": 4
+ },
+ "pinceaux": {
+  "kind": "LINE",
+  "title": "3 outils, 3 traits",
+  "instructions": "Tracez un trait au Crayon, un au Pinceau, un à la Calligraphie.\nIls ne doivent pas se toucher.",
+  "criteria": [
+   "Tracez un trait au Crayon, un au Pinceau, un à la Calligraphie.",
+   "Ils ne doivent pas se toucher."
+  ],
+  "colors": [
+   "Terre de Sienne brûlée"
+  ],
+  "minItems": 3
+ },
+ "perspective-atmospherique": {
+  "kind": "DRAWING",
+  "title": "3 collines",
+  "instructions": "Dessinez une colline Vert devant (100 %).\nDerrière, 2 collines Bleu : 60 % puis 25 %.",
+  "criteria": [
+   "Dessinez une colline Vert devant (100 %).",
+   "Derrière, 2 collines Bleu : 60 % puis 25 %."
+  ],
+  "colors": [
+   "Vert émeraude",
+   "Bleu outremer"
+  ],
+  "minItems": 0
+ },
+ "alizarine": {
+  "kind": "MIX",
+  "title": "Un rose profond",
+  "instructions": "Onglet « Mélanger » : 2 parts de Alizarine cramoisie + 1 part de Blanc de titane.\nCliquez « Peindre avec cette couleur ».\nDessinez un grand rond plein (Cercle puis Remplir).",
+  "criteria": [
+   "Onglet « Mélanger » : 2 parts de Alizarine cramoisie + 1 part de Blanc de titane.",
+   "Cliquez « Peindre avec cette couleur ».",
+   "Dessinez un grand rond plein (Cercle puis Remplir)."
+  ],
+  "colors": [
+   "Alizarine cramoisie",
+   "Blanc de titane"
+  ],
+  "minItems": 0
+ },
+ "blanc-titane": {
+  "kind": "MIX",
+  "title": "Un rose clair",
+  "instructions": "Onglet « Mélanger » : 3 parts de Blanc de titane + 1 part de Rouge de cadmium.\nCliquez « Peindre avec cette couleur ».\nDessinez un grand rond plein (Cercle puis Remplir).",
+  "criteria": [
+   "Onglet « Mélanger » : 3 parts de Blanc de titane + 1 part de Rouge de cadmium.",
+   "Cliquez « Peindre avec cette couleur ».",
+   "Dessinez un grand rond plein (Cercle puis Remplir)."
+  ],
+  "colors": [
+   "Blanc de titane",
+   "Rouge de cadmium"
+  ],
+  "minItems": 0
+ },
+ "bleu-de-prusse": {
+  "kind": "MIX",
+  "title": "Un bleu ciel",
+  "instructions": "Onglet « Mélanger » : 4 parts de Blanc de titane + 1 part de Bleu de Prusse.\nCliquez « Peindre avec cette couleur ».\nDessinez un grand rond plein (Cercle puis Remplir).",
+  "criteria": [
+   "Onglet « Mélanger » : 4 parts de Blanc de titane + 1 part de Bleu de Prusse.",
+   "Cliquez « Peindre avec cette couleur ».",
+   "Dessinez un grand rond plein (Cercle puis Remplir)."
+  ],
+  "colors": [
+   "Blanc de titane",
+   "Bleu de Prusse"
+  ],
+  "minItems": 0
+ },
+ "cercle-chromatique": {
+  "kind": "MIX",
+  "title": "Faire un orange",
+  "instructions": "Onglet « Mélanger » : 2 parts de Jaune de cadmium + 1 part de Rouge de cadmium.\nCliquez « Peindre avec cette couleur ».\nDessinez un grand rond plein (Cercle puis Remplir).",
+  "criteria": [
+   "Onglet « Mélanger » : 2 parts de Jaune de cadmium + 1 part de Rouge de cadmium.",
+   "Cliquez « Peindre avec cette couleur ».",
+   "Dessinez un grand rond plein (Cercle puis Remplir)."
+  ],
+  "colors": [
+   "Jaune de cadmium",
+   "Rouge de cadmium"
+  ],
+  "minItems": 0
+ },
+ "couleurs-complementaires": {
+  "kind": "MIX",
+  "title": "Un gris coloré",
+  "instructions": "Onglet « Mélanger » : 3 parts de Rouge de cadmium + 2 part de Vert émeraude.\nCliquez « Peindre avec cette couleur ».\nDessinez un grand rond plein (Cercle puis Remplir).",
+  "criteria": [
+   "Onglet « Mélanger » : 3 parts de Rouge de cadmium + 2 part de Vert émeraude.",
+   "Cliquez « Peindre avec cette couleur ».",
+   "Dessinez un grand rond plein (Cercle puis Remplir)."
+  ],
+  "colors": [
+   "Rouge de cadmium",
+   "Vert émeraude"
+  ],
+  "minItems": 0
+ },
+ "jaune-naples": {
+  "kind": "MIX",
+  "title": "Un jaune de Naples",
+  "instructions": "Onglet « Mélanger » : 2 parts de Blanc de titane + 1 part de Ocre jaune.\nCliquez « Peindre avec cette couleur ».\nDessinez un grand rond plein (Cercle puis Remplir).",
+  "criteria": [
+   "Onglet « Mélanger » : 2 parts de Blanc de titane + 1 part de Ocre jaune.",
+   "Cliquez « Peindre avec cette couleur ».",
+   "Dessinez un grand rond plein (Cercle puis Remplir)."
+  ],
+  "colors": [
+   "Blanc de titane",
+   "Ocre jaune"
+  ],
+  "minItems": 0
+ },
+ "ocre-jaune": {
+  "kind": "MIX",
+  "title": "Un vert olive",
+  "instructions": "Onglet « Mélanger » : 3 parts de Ocre jaune + 1 part de Bleu outremer.\nCliquez « Peindre avec cette couleur ».\nDessinez un grand rond plein (Cercle puis Remplir).",
+  "criteria": [
+   "Onglet « Mélanger » : 3 parts de Ocre jaune + 1 part de Bleu outremer.",
+   "Cliquez « Peindre avec cette couleur ».",
+   "Dessinez un grand rond plein (Cercle puis Remplir)."
+  ],
+  "colors": [
+   "Ocre jaune",
+   "Bleu outremer"
+  ],
+  "minItems": 0
+ },
+ "outremer": {
+  "kind": "MIX",
+  "title": "Faire un vert",
+  "instructions": "Onglet « Mélanger » : 3 parts de Jaune de cadmium + 1 part de Bleu outremer.\nCliquez « Peindre avec cette couleur ».\nDessinez un grand rond plein (Cercle puis Remplir).",
+  "criteria": [
+   "Onglet « Mélanger » : 3 parts de Jaune de cadmium + 1 part de Bleu outremer.",
+   "Cliquez « Peindre avec cette couleur ».",
+   "Dessinez un grand rond plein (Cercle puis Remplir)."
+  ],
+  "colors": [
+   "Jaune de cadmium",
+   "Bleu outremer"
+  ],
+  "minItems": 0
+ },
+ "terre-sienne": {
+  "kind": "MIX",
+  "title": "Une ombre chaude",
+  "instructions": "Onglet « Mélanger » : 2 parts de Terre de Sienne brûlée + 1 part de Bleu outremer.\nCliquez « Peindre avec cette couleur ».\nDessinez un grand rond plein (Cercle puis Remplir).",
+  "criteria": [
+   "Onglet « Mélanger » : 2 parts de Terre de Sienne brûlée + 1 part de Bleu outremer.",
+   "Cliquez « Peindre avec cette couleur ».",
+   "Dessinez un grand rond plein (Cercle puis Remplir)."
+  ],
+  "colors": [
+   "Terre de Sienne brûlée",
+   "Bleu outremer"
+  ],
+  "minItems": 0
+ },
+ "vermillon": {
+  "kind": "MIX",
+  "title": "Un rouge orangé",
+  "instructions": "Onglet « Mélanger » : 3 parts de Rouge de cadmium + 1 part de Jaune de cadmium.\nCliquez « Peindre avec cette couleur ».\nDessinez un grand rond plein (Cercle puis Remplir).",
+  "criteria": [
+   "Onglet « Mélanger » : 3 parts de Rouge de cadmium + 1 part de Jaune de cadmium.",
+   "Cliquez « Peindre avec cette couleur ».",
+   "Dessinez un grand rond plein (Cercle puis Remplir)."
+  ],
+  "colors": [
+   "Rouge de cadmium",
+   "Jaune de cadmium"
+  ],
+  "minItems": 0
+ },
+ "vert-emeraude": {
+  "kind": "MIX",
+  "title": "Un vert feuillage",
+  "instructions": "Onglet « Mélanger » : 2 parts de Vert émeraude + 1 part de Jaune de cadmium.\nCliquez « Peindre avec cette couleur ».\nDessinez une grande feuille (Cercle puis Remplir).",
+  "criteria": [
+   "Onglet « Mélanger » : 2 parts de Vert émeraude + 1 part de Jaune de cadmium.",
+   "Cliquez « Peindre avec cette couleur ».",
+   "Dessinez une grande feuille (Cercle puis Remplir)."
+  ],
+  "colors": [
+   "Vert émeraude",
+   "Jaune de cadmium"
+  ],
+  "minItems": 0
+ },
+ "chiffons-huile-de-lin": {
+  "kind": "DRAWING",
+  "title": "Ranger un chiffon",
+  "instructions": "Dessinez un seau fermé par un couvercle.\nDessinez le chiffon dedans, dans l'eau.",
+  "criteria": [
+   "Dessinez un seau fermé par un couvercle.",
+   "Dessinez le chiffon dedans, dans l'eau."
+  ],
+  "colors": [
+   "Noir d’ivoire"
+  ],
+  "minItems": 0
+ },
+ "toxicite-pigments": {
+  "kind": "DRAWING",
+  "title": "Panneau danger",
+  "instructions": "Dessinez un grand triangle Rouge.\nAjoutez un « ! » Noir au centre.",
+  "criteria": [
+   "Dessinez un grand triangle Rouge.",
+   "Ajoutez un « ! » Noir au centre."
+  ],
+  "colors": [
+   "Rouge de cadmium",
+   "Noir d’ivoire"
+  ],
+  "minItems": 0
+ },
+ "ventilation-atelier": {
+  "kind": "DRAWING",
+  "title": "L'air traverse la pièce",
+  "instructions": "Dessinez la pièce (Rectangle Noir) avec 2 fenêtres opposées.\nTracez en Bleu une flèche d'une fenêtre à l'autre.",
+  "criteria": [
+   "Dessinez la pièce (Rectangle Noir) avec 2 fenêtres opposées.",
+   "Tracez en Bleu une flèche d'une fenêtre à l'autre."
+  ],
+  "colors": [
+   "Noir d’ivoire",
+   "Bleu outremer"
+  ],
+  "minItems": 0
+ },
+ "fresque": {
+  "kind": "DRAWING",
+  "title": "Un soleil d'un seul geste",
+  "instructions": "Dessinez un soleil Ocre, sans gommer.\nAjoutez le sol en Sienne.",
+  "criteria": [
+   "Dessinez un soleil Ocre, sans gommer.",
+   "Ajoutez le sol en Sienne."
+  ],
+  "colors": [
+   "Ocre jaune",
+   "Terre de Sienne brûlée"
+  ],
+  "minItems": 0
+ },
+ "gesso-acrylique": {
+  "kind": "DRAWING",
+  "title": "Croiser les couches",
+  "instructions": "Pinceau, grosse taille : 3 bandes horizontales.\nPuis 3 bandes verticales par-dessus.",
+  "criteria": [
+   "Pinceau, grosse taille : 3 bandes horizontales.",
+   "Puis 3 bandes verticales par-dessus."
+  ],
+  "colors": [
+   "Ocre jaune"
+  ],
+  "minItems": 0
+ },
+ "imprimature": {
+  "kind": "DRAWING",
+  "title": "Un fond teinté",
+  "instructions": "Peignez un fond Ocre à 30 % d'opacité.\nDessinez dessus une pomme en Sienne (100 %).",
+  "criteria": [
+   "Peignez un fond Ocre à 30 % d'opacité.",
+   "Dessinez dessus une pomme en Sienne (100 %)."
+  ],
+  "colors": [
+   "Ocre jaune",
+   "Terre de Sienne brûlée"
+  ],
+  "minItems": 0
+ },
+ "papier-aquarelle": {
+  "kind": "DRAWING",
+  "title": "Garder du blanc",
+  "instructions": "Surligneur : peignez un ciel.\nLaissez un nuage non peint au milieu.",
+  "criteria": [
+   "Surligneur : peignez un ciel.",
+   "Laissez un nuage non peint au milieu."
+  ],
+  "colors": [
+   "Bleu outremer"
+  ],
+  "minItems": 0
+ },
+ "toile-lin-vs-coton": {
+  "kind": "DRAWING",
+  "title": "2 trames",
+  "instructions": "À gauche : un quadrillage serré (Crayon fin).\nÀ droite : un quadrillage large.",
+  "criteria": [
+   "À gauche : un quadrillage serré (Crayon fin).",
+   "À droite : un quadrillage large."
+  ],
+  "colors": [
+   "Terre de Sienne brûlée"
+  ],
+  "minItems": 0
+ },
+ "alla-prima": {
+  "kind": "DRAWING",
+  "title": "Une pomme d'un jet",
+  "instructions": "Peignez une pomme Rouge et sa feuille Vert.\nSans gomme ni retour en arrière.",
+  "criteria": [
+   "Peignez une pomme Rouge et sa feuille Vert.",
+   "Sans gomme ni retour en arrière."
+  ],
+  "colors": [
+   "Rouge de cadmium",
+   "Vert émeraude"
+  ],
+  "minItems": 0
+ },
+ "clair-obscur": {
+  "kind": "DRAWING",
+  "title": "Une boule éclairée",
+  "instructions": "Peignez le fond en Noir.\nPeignez une boule Ocre, ombrée en Noir d'un seul côté.",
+  "criteria": [
+   "Peignez le fond en Noir.",
+   "Peignez une boule Ocre, ombrée en Noir d'un seul côté."
+  ],
+  "colors": [
+   "Noir d’ivoire",
+   "Ocre jaune"
+  ],
+  "minItems": 0
+ },
+ "degrade": {
+  "kind": "DRAWING",
+  "title": "Un dégradé en 4 pas",
+  "instructions": "Dessinez 4 bandes verticales collées.\nOpacité : 100 %, 70 %, 40 %, 15 %.",
+  "criteria": [
+   "Dessinez 4 bandes verticales collées.",
+   "Opacité : 100 %, 70 %, 40 %, 15 %."
+  ],
+  "colors": [
+   "Bleu outremer"
+  ],
+  "minItems": 0
+ },
+ "frottis": {
+  "kind": "DRAWING",
+  "title": "Frotter une couleur",
+  "instructions": "Peignez un carré Bleu plein.\nAérographe Ocre par-dessus : le Bleu doit rester visible.",
+  "criteria": [
+   "Peignez un carré Bleu plein.",
+   "Aérographe Ocre par-dessus : le Bleu doit rester visible."
+  ],
+  "colors": [
+   "Bleu outremer",
+   "Ocre jaune"
+  ],
+  "minItems": 0
+ },
+ "grisaille": {
+  "kind": "DRAWING",
+  "title": "Une boule en gris",
+  "instructions": "Dessinez un cercle.\nOmbrez avec le Noir à 100 %, 50 % et 20 %. Aucune couleur.",
+  "criteria": [
+   "Dessinez un cercle.",
+   "Ombrez avec le Noir à 100 %, 50 % et 20 %. Aucune couleur."
+  ],
+  "colors": [
+   "Noir d’ivoire"
+  ],
+  "minItems": 0
+ },
+ "impasto": {
+  "kind": "DRAWING",
+  "title": "Une fleur en épaisseur",
+  "instructions": "Pinceau, grosse taille.\n5 pétales Rouge, puis le cœur Jaune.",
+  "criteria": [
+   "Pinceau, grosse taille.",
+   "5 pétales Rouge, puis le cœur Jaune."
+  ],
+  "colors": [
+   "Rouge de cadmium",
+   "Jaune de cadmium"
+  ],
+  "minItems": 0
+ },
+ "lavis": {
+  "kind": "DRAWING",
+  "title": "3 voiles superposés",
+  "instructions": "Surligneur : tracez 3 larges bandes.\nFaites-les se chevaucher à moitié.",
+  "criteria": [
+   "Surligneur : tracez 3 larges bandes.",
+   "Faites-les se chevaucher à moitié."
+  ],
+  "colors": [
+   "Bleu outremer"
+  ],
+  "minItems": 0
+ },
+ "mouille-sur-mouille": {
+  "kind": "DRAWING",
+  "title": "Fondre 2 couleurs",
+  "instructions": "Aérographe : un nuage Bleu à gauche, Jaune à droite.\nFaites-les se rejoindre au milieu.",
+  "criteria": [
+   "Aérographe : un nuage Bleu à gauche, Jaune à droite.",
+   "Faites-les se rejoindre au milieu."
+  ],
+  "colors": [
+   "Bleu outremer",
+   "Jaune de cadmium"
+  ],
+  "minItems": 0
+ },
+ "pointillisme": {
+  "kind": "DRAWING",
+  "title": "Une pomme en points",
+  "instructions": "Aérographe ou petits points uniquement.\nPomme Rouge, reflet Jaune. Aucun aplat.",
+  "criteria": [
+   "Aérographe ou petits points uniquement.",
+   "Pomme Rouge, reflet Jaune. Aucun aplat."
+  ],
+  "colors": [
+   "Rouge de cadmium",
+   "Jaune de cadmium"
+  ],
+  "minItems": 0
+ },
+ "sfumato": {
+  "kind": "DRAWING",
+  "title": "Une boule sans contour",
+  "instructions": "Aérographe, opacité 30 %.\nFormez une boule : bord très doux, aucune ligne.",
+  "criteria": [
+   "Aérographe, opacité 30 %.",
+   "Formez une boule : bord très doux, aucune ligne."
+  ],
+  "colors": [
+   "Terre de Sienne brûlée"
+  ],
+  "minItems": 0
+ },
+ "velature": {
+  "kind": "DRAWING",
+  "title": "Voiler un fond",
+  "instructions": "Peignez une colline Bleu.\nPassez un voile Blanc à 30 % dessus.",
+  "criteria": [
+   "Peignez une colline Bleu.",
+   "Passez un voile Blanc à 30 % dessus."
+  ],
+  "colors": [
+   "Bleu outremer",
+   "Blanc de titane"
+  ],
+  "minItems": 0
+ }
+}

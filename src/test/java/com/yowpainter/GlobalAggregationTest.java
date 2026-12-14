@@ -60,14 +60,16 @@ public class GlobalAggregationTest {
         // Register Artist A
         RegisterRequest regA = RegisterRequest.builder()
                 .firstName("A").lastName("Artist").email("a@test.com")
-                .password("Pass123").role(UserRole.ROLE_ARTIST).artistName("ShopA").slug("shopa").build();
+                .password("Pass123").role(UserRole.ROLE_ARTIST).artistName("ShopA").slug("shopa")
+                .paintingInfo("Peinture a l'huile, portraits et paysages impressionnistes").build();
         mockMvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(regA))).andExpect(status().isCreated());
         slugA = "shopa";
 
         // Register Artist B
         RegisterRequest regB = RegisterRequest.builder()
                 .firstName("B").lastName("Artist").email("b@test.com")
-                .password("Pass123").role(UserRole.ROLE_ARTIST).artistName("ShopB").slug("shopb").build();
+                .password("Pass123").role(UserRole.ROLE_ARTIST).artistName("ShopB").slug("shopb")
+                .paintingInfo("Peinture a l'huile, portraits et paysages impressionnistes").build();
         mockMvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(regB))).andExpect(status().isCreated());
         slugB = "shopb";
 

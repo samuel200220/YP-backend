@@ -35,10 +35,19 @@ Hugo Desjardins, Jean-Marc Olivier, Lucie Saunier, Marc Renaud,
 Marie-Hélène Vu, Nathalie Perrin, Pierre Lavigne, Raphaël Bouvier,
 Sophie Dumas, Thomas Collet (e-mails `prenom-nom@yowpainter.test`).
 
-Pour tester avec un autre peintre, inscrivez-en un nouveau depuis
-`/fr/register` (ou `POST /api/auth/register` avec `"role": "ROLE_ARTIST"`) avec
-un e-mail qui n'existe pas encore. Le stub valide l'e-mail automatiquement
-(`KERNEL_STUB_AUTO_VERIFY_EMAIL=true`) : la connexion fonctionne tout de suite.
+Pour tester avec un autre peintre, inscrivez-en un depuis `/fr/register` (le champ
+« type de peinture » est obligatoire). Son compte reste **en attente** : il ne peut
+rien publier tant que l'administrateur ne l'a pas approuvé dans « Modération des
+peintres » (`KSM_KERNEL_AUTO_PROVISION_ARTISTS=false`).
+
+`node scripts/seed-pending-painters.mjs` (kernel-stub et backend démarrés) inscrit
+8 peintres célèbres en attente de validation, mot de passe `PainterLocal123!`.
+Comptes de démonstration locaux uniquement.
+
+Pour remplir la plateforme (50 fiches, roadmaps, boutique, œuvres, soirées, actualités et un
+compte collectionneur), plateforme lancée et seed SQL appliqué :
+`python3 scripts/seed-contenu.py` (Pillow requis). Collectionneur :
+`collectionneur@yowpainter.test` / `CollecLocal123!`.
 
 ## Prérequis
 

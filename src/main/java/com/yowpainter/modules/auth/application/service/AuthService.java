@@ -1,5 +1,6 @@
 package com.yowpainter.modules.auth.application.service;
 
+import com.yowpainter.modules.artist.domain.model.ArtistRegistrationStatus;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -376,6 +377,8 @@ public class AuthService {
             );
         }
         
+        newStatus = ArtistRegistrationStatus.guardActivation(
+                oldStatus, newStatus, kernelProperties.autoProvisionArtists());
         artist.setStatus(newStatus);
 
         if ("ACTIVE".equalsIgnoreCase(newStatus) && !"ACTIVE".equalsIgnoreCase(oldStatus)) {

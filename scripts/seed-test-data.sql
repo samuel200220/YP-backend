@@ -6,9 +6,9 @@ BEGIN;
 
 INSERT INTO public.app_user (id, email, password_hash, first_name, last_name, bio, role, created_at)
 VALUES ('f0000000-0000-4000-8000-000000000001'::uuid, 'claire-lescure@yowpainter.test', '{KERNEL_MANAGED}', 'Claire', 'Lescure', '', 'ROLE_ARTIST', '2025-05-01 09:00:00'::timestamp)
-ON CONFLICT (id) DO UPDATE SET email = EXCLUDED.email, first_name = EXCLUDED.first_name, last_name = EXCLUDED.last_name, bio = EXCLUDED.bio, role = EXCLUDED.role;
+ON CONFLICT (email) DO UPDATE SET email = EXCLUDED.email, first_name = EXCLUDED.first_name, last_name = EXCLUDED.last_name, bio = EXCLUDED.bio, role = EXCLUDED.role;
 INSERT INTO public.artist (id, slug, artist_name, location, status, specialties)
-VALUES ('f0000000-0000-4000-8000-000000000001'::uuid, 'claire.lescure', 'Claire Lescure', 'Lyon', 'ACTIVE', 'Huile,Portrait')
+VALUES ((SELECT id FROM public.app_user WHERE email = 'claire-lescure@yowpainter.test'), 'claire.lescure', 'Claire Lescure', 'Lyon', 'ACTIVE', 'Huile,Portrait')
 ON CONFLICT (id) DO UPDATE SET slug = EXCLUDED.slug, artist_name = EXCLUDED.artist_name, location = EXCLUDED.location, status = EXCLUDED.status, specialties = EXCLUDED.specialties;
 
 INSERT INTO public.app_user (id, email, password_hash, first_name, last_name, bio, role, created_at)

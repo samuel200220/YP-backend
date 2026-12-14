@@ -1,5 +1,6 @@
 package com.yowpainter.modules.admin.infrastructure.adapter.in.web.dto;
 
+import java.util.List;
 import lombok.Builder;
 import lombok.Data;
 
@@ -15,6 +16,9 @@ public class PendingArtistResponse {
     private String lastName;
     private String artistName;
     private String slug;
+    private String location;
+    private List<String> specialties;
+    private String bio;
     private String status;
     private UUID kernelUserId;
     private UUID kernelActorId;

@@ -33,4 +33,17 @@ public final class ArtistRegistrationStatus {
         return PENDING_ADMIN_APPROVAL.stream()
                 .anyMatch(candidate -> candidate.equalsIgnoreCase(normalized));
     }
+
+    /**
+     * Sans activation automatique, seul le super admin fait passer un artiste a {@code ACTIVE} :
+     * le rattachement Kernel (organisation + acteur) existe des l'inscription et ne vaut pas validation.
+     *
+     * @return le statut a enregistrer quand une synchronisation propose {@code candidate}
+     */
+    public static String guardActivation(String current, String candidate, boolean autoProvision) {
+        if (autoProvision || ACTIVE.equalsIgnoreCase(current) || !ACTIVE.equalsIgnoreCase(candidate)) {
+            return candidate;
+        }
+        return REJECTED.equalsIgnoreCase(current) ? current : PENDING_APPROVAL;
+    }
 }

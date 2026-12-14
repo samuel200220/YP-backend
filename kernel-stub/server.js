@@ -659,6 +659,14 @@ function createKernelStubServer(environment = process.env) {
     if (pathname.startsWith("/__admin/")) {
       return apiError(res, 404, "Unknown local stub admin endpoint", "NOT_FOUND");
     }
+    if (method === "GET" && pathname === "/mock-payment") {
+      // Page de paiement simulee : l'application confirme ensuite le statut aupres du kernel.
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+      return res.end("<!doctype html><meta charset=utf-8><title>Paiement simulé</title>"
+        + "<body style=\"font-family:sans-serif;text-align:center;padding:4rem 1rem\">"
+        + "<h1>Paiement simulé</h1><p>Environnement de test : aucun argent n'est débité.</p>"
+        + "<p>Revenez à YowPainter, la confirmation y arrive en quelques secondes.</p></body>");
+    }
     if (!pathname.startsWith("/api/")) return apiError(res, 404, "Not found", "NOT_FOUND");
     const publicFileRequest = method === "GET" && pathname.startsWith("/api/public/files/");
     if (!publicFileRequest && !requireClient(req, res)) return;

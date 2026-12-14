@@ -110,6 +110,20 @@ class KnowledgeQuestionServiceTest {
     }
 
     @Test
+    void artistAnswersWithAText() {
+        KnowledgeQuestion question = pending();
+        when(questionRepository.findById(question.getId())).thenReturn(Optional.of(question));
+        QuestionLinkRequest request = new QuestionLinkRequest();
+        request.setAnswerText("  Oui, en couches fines.  ");
+
+        QuestionResponse response = service.link(artist, question.getId(), request);
+
+        assertThat(response.getStatus()).isEqualTo(QuestionStatus.ANSWERED);
+        assertThat(response.getAnswerText()).isEqualTo("Oui, en couches fines.");
+        assertThat(question.getAnsweredBy()).isEqualTo(artist.getId());
+    }
+
+    @Test
     void linkRequiresExactlyOneTarget() {
         QuestionLinkRequest none = new QuestionLinkRequest();
         QuestionLinkRequest both = new QuestionLinkRequest();

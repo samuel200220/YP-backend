@@ -5,6 +5,7 @@ import com.yowpainter.modules.auth.domain.model.UserRole;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -34,6 +35,10 @@ public class RegisterRequest {
 
     // Spécifique si role = ROLE_ARTIST
     private String artistName;
+    @Size(max = 2000, message = "La presentation de votre peinture ne doit pas depasser 2000 caracteres")
+    @Schema(description = "Genre et type de peinture. Obligatoire si role = ROLE_ARTIST (30 caracteres minimum), "
+            + "lu par l'administrateur pour valider le compte.")
+    private String paintingInfo;
     @Schema(description = "Slug unique (URL). Sera auto-généré si vide.", example = "jean-dupont")
     private String slug;
 

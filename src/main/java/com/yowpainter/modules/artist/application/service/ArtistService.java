@@ -1,5 +1,6 @@
 package com.yowpainter.modules.artist.application.service;
 
+import com.yowpainter.modules.artist.domain.model.ArtistRegistrationStatus;
 import com.yowpainter.modules.artist.infrastructure.adapter.in.web.dto.ArtistAnalyticsResponse;
 import com.yowpainter.modules.artist.infrastructure.adapter.in.web.dto.ArtistResponse;
 import com.yowpainter.modules.artist.infrastructure.adapter.in.web.dto.ArtistUpdateRequest;
@@ -29,6 +30,7 @@ public class ArtistService {
     private final com.yowpainter.modules.event.domain.port.out.EventRepositoryPort eventRepository;
     private final KernelAuthPort kernelAuthPort;
     private final TenantMigrationService tenantMigrationService;
+    private final com.yowpainter.config.KernelProperties kernelProperties;
 
     public ArtistResponse getArtistBySlug(String slug) {
         Artist artist = artistRepository.findBySlug(slug)
@@ -66,8 +68,10 @@ public class ArtistService {
     @Transactional
     public ArtistResponse getMyProfileWithSync(Artist artist, String accessToken) {
         if (artist.getOrganizationId() != null && artist.getKernelActorId() != null) {
-            if (!"ACTIVE".equalsIgnoreCase(artist.getStatus())) {
-                artist.setStatus("ACTIVE");
+            String synced = ArtistRegistrationStatus.guardActivation(
+                    artist.getStatus(), ArtistRegistrationStatus.ACTIVE, kernelProperties.autoProvisionArtists());
+            if (!"ACTIVE".equalsIgnoreCase(artist.getStatus()) && ArtistRegistrationStatus.ACTIVE.equals(synced)) {
+                artist.setStatus(synced);
                 try {
                     tenantMigrationService.migrateTenant(artist.getOrganizationId());
                 } catch (Exception e) {
@@ -107,6 +111,8 @@ public class ArtistService {
                     );
                 }
                 
+                newStatus = ArtistRegistrationStatus.guardActivation(
+                        oldStatus, newStatus, kernelProperties.autoProvisionArtists());
                 artist.setStatus(newStatus);
                 
                 if ("ACTIVE".equalsIgnoreCase(newStatus) && !"ACTIVE".equalsIgnoreCase(oldStatus)) {

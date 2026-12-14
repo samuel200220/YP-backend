@@ -50,9 +50,9 @@ public class KnowledgeQuestionController {
 
     @PostMapping("/knowledge/questions/{id}/link")
     @PreAuthorize("hasRole('ARTIST')")
-    @Operation(summary = "Repondre a une question en la reliant a une de mes fiches ou roadmaps")
+    @Operation(summary = "Repondre a une question par un texte, ou avec une de mes fiches ou roadmaps")
     public ResponseEntity<QuestionResponse> link(Authentication authentication, @PathVariable UUID id,
-                                                 @RequestBody QuestionLinkRequest request) {
+                                                 @Valid @RequestBody QuestionLinkRequest request) {
         Artist artist = authenticatedUserResolver.requireArtist(authentication);
         return ResponseEntity.ok(questionService.link(artist, id, request));
     }
