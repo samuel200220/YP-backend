@@ -73,6 +73,10 @@ public class KnowledgeSheet {
     @Column(name = "pigment_code", length = 40)
     private String pigmentCode;
 
+    /** Devoir de la fiche (JSON), redige par le peintre. */
+    @Column(name = "exercise_json", columnDefinition = "TEXT")
+    private String exerciseJson;
+
     /** Couleurs hexadecimales separees par des virgules. */
     @Column(name = "swatch_colors")
     private String swatchColors;

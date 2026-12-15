@@ -38,6 +38,7 @@ public class SheetResponse {
     private LocalDateTime updatedAt;
 
     // --- detail
+    private com.yowpainter.modules.knowledge.domain.model.Exercise exercise;
     private List<SectionResponse> sections;
     private List<MediaResponse> media;
     private List<SheetResponse> relatedSheets;

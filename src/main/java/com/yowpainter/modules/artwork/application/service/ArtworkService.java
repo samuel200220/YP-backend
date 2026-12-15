@@ -338,7 +338,7 @@ public class ArtworkService {
     }
 
     public void toggleLike(String artistSlug, UUID artworkId, String userEmail) {
-        Artist artist = artistRepository.findBySlug(artistSlug)
+        Artist artist = ArtistRepositoryPort.findBySlugOrId(artistRepository, artistSlug)
                 .orElseThrow(() -> new IllegalArgumentException("Artiste non trouve"));
         if (artist.getOrganizationId() == null) {
             throw new IllegalStateException("Organisation de l'artiste manquante");

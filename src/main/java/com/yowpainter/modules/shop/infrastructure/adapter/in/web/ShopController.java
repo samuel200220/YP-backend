@@ -88,6 +88,12 @@ public class ShopController {
         String email = authenticatedUserResolver.requireEmail(authentication);
 
         OrderResponse order = shopService.getOrderById(id);
+        if (!order.getBuyerId().equals(authenticatedUserResolver.requireUserId(authentication))) {
+            throw new IllegalArgumentException("Cette commande n'appartient pas a votre compte");
+        }
+        if (order.getStatus() != com.yowpainter.modules.shop.domain.model.OrderStatus.PENDING_PAYMENT) {
+            throw new IllegalArgumentException("Cette commande n'est plus a payer");
+        }
         // Le paiement doit etre rattache a l'organisation kernel de l'artiste,
         // pas au schema public.
         String artistSlug = shopService.getArtistSlugForOrder(id);

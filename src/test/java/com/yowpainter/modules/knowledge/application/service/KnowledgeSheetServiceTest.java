@@ -103,15 +103,16 @@ class KnowledgeSheetServiceTest {
     }
 
     @Test
-    void submitMovesDraftToReview() {
+    void validatedArtistPublishesDirectly() {
         KnowledgeSheet sheet = ownedSheet(ContentStatus.REJECTED, true);
         sheet.setRejectionReason("Sources manquantes");
         when(sheetRepository.findById(sheet.getId())).thenReturn(Optional.of(sheet));
 
         SheetResponse response = service.submit(artist, sheet.getId());
 
-        assertThat(response.getStatus()).isEqualTo(ContentStatus.REVIEW);
+        assertThat(response.getStatus()).isEqualTo(ContentStatus.PUBLISHED);
         assertThat(sheet.getSubmittedAt()).isNotNull();
+        assertThat(sheet.getPublishedAt()).isNotNull();
         assertThat(sheet.getRejectionReason()).isNull();
     }
 
@@ -209,10 +210,21 @@ class KnowledgeSheetServiceTest {
                 .category(category)
                 .authorId(artist.getId())
                 .status(status)
+                .exerciseJson("{\"kind\":\"DRAWING\",\"title\":\"t\",\"instructions\":\"a\",\"criteria\":[\"a\"],\"colors\":[],\"minItems\":0}")
                 .build();
         if (withTag) {
             sheet.getTags().add(KnowledgeTag.builder().id(UUID.randomUUID()).name("huile").slug("huile").build());
         }
         return sheet;
+    }
+
+    @Test
+    void publishingRequiresAnExerciseRelatedToTheSheet() {
+        KnowledgeSheet sheet = ownedSheet(ContentStatus.DRAFT, true);
+        sheet.setExerciseJson(null);
+        when(sheetRepository.findById(sheet.getId())).thenReturn(Optional.of(sheet));
+
+        assertThatThrownBy(() -> service.submit(artist, sheet.getId()))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("devoir");
     }
 }

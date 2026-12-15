@@ -35,6 +35,7 @@ public class RoadmapResponse {
     private LocalDateTime updatedAt;
 
     // --- detail
+    private com.yowpainter.modules.knowledge.domain.model.Exercise exercise;
     private List<RoadmapStepResponse> steps;
     private String rejectionReason;
     private LocalDateTime submittedAt;

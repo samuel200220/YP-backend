@@ -13,3 +13,7 @@ databaseChangeLog:
       file: db/changelog/public/V5__ensure_artist_geolocation.sql
   - include:
       file: db/changelog/public/V6__question_text_answer.sql
+  - include:
+      file: db/changelog/public/V7__product_like.sql
+  - include:
+      file: db/changelog/public/V8__exercise_columns.sql

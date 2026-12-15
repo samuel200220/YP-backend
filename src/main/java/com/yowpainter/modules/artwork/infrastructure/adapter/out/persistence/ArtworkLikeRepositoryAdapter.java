@@ -29,6 +29,11 @@ public class ArtworkLikeRepositoryAdapter implements ArtworkLikeRepositoryPort {
     }
 
     @Override
+    public java.util.List<ArtworkLike> findByUserId(UUID userId) {
+        return jpaRepository.findByUserId(userId);
+    }
+
+    @Override
     public long count() {
         return jpaRepository.count();
     }

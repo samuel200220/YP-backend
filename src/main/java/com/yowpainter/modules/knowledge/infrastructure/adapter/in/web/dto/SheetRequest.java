@@ -59,6 +59,10 @@ public class SheetRequest {
     @Size(max = 1000)
     private String coverImageUrl;
 
+    /** Devoir en rapport avec la fiche (obligatoire pour la publier). */
+    @Valid
+    private ExerciseRequest exercise;
+
     @Size(max = 40)
     private String pigmentCode;
 

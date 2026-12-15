@@ -137,15 +137,21 @@ public class KnowledgeSheetService {
         return toFullDetail(sheetRepository.save(sheet), false);
     }
 
-    /** DRAFT / REJECTED -> REVIEW. Reserve aux artistes dont le compte est valide. */
+    /**
+     * DRAFT / REJECTED -> PUBLISHED. Reserve aux artistes dont le compte est valide : l'administrateur
+     * les a deja verifies, leurs fiches ne repassent donc pas par la moderation. Il garde la suppression
+     * et le traitement des signalements.
+     */
     @Transactional
     public SheetResponse submit(Artist artist, UUID id) {
         KnowledgeSheet sheet = requireOwned(artist, id);
         requireActiveArtist(artist);
         requireStatus(sheet.getStatus(), "Une fiche", "soumise", ContentStatus.DRAFT, ContentStatus.REJECTED);
         validateFormatForSubmission(sheet);
-        sheet.setStatus(ContentStatus.REVIEW);
-        sheet.setSubmittedAt(LocalDateTime.now());
+        LocalDateTime now = LocalDateTime.now();
+        sheet.setStatus(ContentStatus.PUBLISHED);
+        sheet.setSubmittedAt(now);
+        sheet.setPublishedAt(now);
         sheet.setRejectionReason(null);
         return toFullDetail(sheetRepository.save(sheet), false);
     }
@@ -244,6 +250,9 @@ public class KnowledgeSheetService {
         sheet.setLevel(request.getLevel());
         sheet.setCategory(taxonomyService.requireCategory(request.getCategoryId()));
         sheet.setCoverImageUrl(trimToNull(request.getCoverImageUrl()));
+        if (request.getExercise() != null) {
+            sheet.setExerciseJson(ExerciseSupport.toStoredJson(request.getExercise()));
+        }
         sheet.setPigmentCode(trimToNull(request.getPigmentCode()));
         sheet.setSwatchColors(request.getSwatch() == null || request.getSwatch().isEmpty()
                 ? null
@@ -310,6 +319,9 @@ public class KnowledgeSheetService {
         }
         if (sheet.getTags().isEmpty()) {
             throw new IllegalArgumentException("La fiche doit comporter au moins un tag avant soumission");
+        }
+        if (ExerciseSupport.fromStoredJson(sheet.getExerciseJson()).isEmpty()) {
+            throw new IllegalArgumentException("La fiche doit comporter un devoir en rapport avec son contenu avant publication");
         }
     }
 

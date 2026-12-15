@@ -65,6 +65,7 @@ public class KnowledgeSheetMapper {
                         .caption(m.getCaption())
                         .build())
                 .toList());
+        ExerciseSupport.fromStoredJson(sheet.getExerciseJson()).ifPresent(response::setExercise);
         response.setRejectionReason(sheet.getRejectionReason());
         response.setSubmittedAt(sheet.getSubmittedAt());
         response.setReviewedAt(sheet.getReviewedAt());

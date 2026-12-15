@@ -5,6 +5,8 @@ import com.yowpainter.modules.artist.domain.port.out.ArtistRepositoryPort;
 import com.yowpainter.modules.auth.domain.model.AppUser;
 import com.yowpainter.modules.auth.domain.port.out.AppUserRepositoryPort;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -13,12 +15,17 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class AdminService {
 
+    /** Schema d'un peintre : uniquement des chiffres hexadecimaux et des soulignes (jamais du texte libre). */
+    private static final java.util.regex.Pattern TENANT_SCHEMA = java.util.regex.Pattern.compile("tenant_[0-9a-f_]+");
+
     private final ArtistRepositoryPort artistRepository;
     private final AppUserRepositoryPort userRepository;
+    private final JdbcTemplate jdbc;
 
     public List<Map<String, Object>> getAllTenants() {
         return artistRepository.findAll().stream().map(artist -> Map.of(
@@ -55,6 +62,45 @@ public class AdminService {
             throw new IllegalArgumentException("Utilisateur non trouvé");
         }
         userRepository.deleteById(id);
+    }
+
+    /**
+     * Supprime definitivement un peintre (demande en attente, refusee ou compte actif) :
+     * son compte, ses fiches et roadmaps, son portefeuille et son espace (schema) d'oeuvres.
+     * Tout est dans une seule transaction : en cas d'echec, rien n'est supprime.
+     */
+    @Transactional
+    public void deleteArtist(UUID id) {
+        Artist artist = artistRepository.findById(id)
+            .orElseThrow(() -> new IllegalArgumentException("Artiste non trouvé"));
+
+        // Lignes qui referencent le compte sans suppression en cascade : elles bloqueraient la suppression.
+        jdbc.update("DELETE FROM public.refresh_token WHERE user_id = ?", id);
+        jdbc.update("DELETE FROM public.chat_message WHERE sender_id = ? OR recipient_id = ?", id, id);
+        jdbc.update("DELETE FROM public.chat_room WHERE sender_id = ? OR recipient_id = ?", id, id);
+        jdbc.update("DELETE FROM public.notification WHERE user_id = ?", id);
+        jdbc.update("DELETE FROM public.subscription WHERE artist_id = ?", id);
+        for (String table : List.of("artwork_comment", "artwork_like")) {
+            List<String> schemas = jdbc.queryForList(
+                "SELECT table_schema FROM information_schema.tables WHERE table_name = ?", String.class, table);
+            for (String schema : schemas) {
+                if ("public".equals(schema) || TENANT_SCHEMA.matcher(schema).matches()) {
+                    jdbc.update("DELETE FROM \"" + schema + "\".\"" + table + "\" WHERE user_id = ?", id);
+                }
+            }
+        }
+
+        UUID tenantId = artist.getTenantId();
+        userRepository.deleteById(id);
+
+        // Espace du peintre : on ne supprime que le schema qui porte exactement son identifiant.
+        if (tenantId != null) {
+            String schema = "tenant_" + tenantId.toString().replace('-', '_').toLowerCase();
+            if (TENANT_SCHEMA.matcher(schema).matches()) {
+                jdbc.execute("DROP SCHEMA IF EXISTS \"" + schema + "\" CASCADE");
+            }
+        }
+        log.info("Peintre {} supprime par un administrateur", id);
     }
 
     public Map<String, Object> getGlobalStats() {

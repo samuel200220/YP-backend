@@ -170,12 +170,20 @@ et `.env.local` (copie de `.env.example`).
 
 ```bash
 bash scripts/demarrer.sh   # base, Redis, faux kernel, backend, frontend (1 à 2 minutes)
-bash scripts/arreter.sh    # tout arrêter (les données sont conservées)
+bash scripts/arreter.sh    # libérer les ports 3000, 8080 et 8090 (la base et Redis restent allumés)
+bash scripts/arreter.sh --tout   # arrêter aussi la base et Redis (données conservées)
 ```
 
 `demarrer.sh` arrête d'abord ce qui tourne sur les ports 3000, 8080 et 8090, puis lance les services
 en arrière-plan (journaux dans `/tmp/yowpainter-logs`). Pour voir le backend dans son terminal :
 `bash scripts/backend.sh`.
+
+Si le backend plante au démarrage (« Not a managed type ») ou répond `401` partout, `target/classes` a été
+modifié pendant son démarrage : `bash scripts/demarrer.sh` le reconstruit proprement. Ne lancez pas `mvn` tant
+que le backend tourne.
+
+Si des pages du frontend répondent 404 alors que leurs fichiers existent, le serveur de développement a
+démarré avec un état incomplet : `touch ../YP-Frontend/next.config.ts` le redémarre tout seul.
 
 Les scripts utilisent `docker start` sur les conteneurs existants : le nom `yowpainter_redis` peut
 déjà appartenir à un autre projet Compose, et `docker compose up` échoue alors sur ce conflit.

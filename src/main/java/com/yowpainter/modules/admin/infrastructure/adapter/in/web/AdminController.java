@@ -94,6 +94,19 @@ public class AdminController {
         }
     }
 
+    @DeleteMapping("/artists/{id}")
+    @Operation(summary = "Supprimer definitivement un peintre ou une demande de peintre")
+    public ResponseEntity<Void> deleteArtist(Authentication authentication, @PathVariable UUID id) {
+        try {
+            adminService.deleteArtist(id);
+            auditLogService.record(authenticatedUserResolver.requireUser(authentication),
+                    "ARTIST_DELETED", "ARTIST", id, null);
+            return ResponseEntity.noContent().build();
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.notFound().build();
+        }
+    }
+
     @GetMapping("/tenants")
     @Operation(summary = "Lister tous les artistes / tenants enregistres")
     public ResponseEntity<List<Map<String, Object>>> getAllTenants() {

@@ -61,6 +61,10 @@ public class KnowledgeRoadmap {
     @Column(name = "rejection_reason", columnDefinition = "TEXT")
     private String rejectionReason;
 
+    /** Exercice final du parcours (JSON). */
+    @Column(name = "exercise_json", columnDefinition = "TEXT")
+    private String exerciseJson;
+
     @Column(name = "cover_image_url", length = 1000)
     private String coverImageUrl;
 

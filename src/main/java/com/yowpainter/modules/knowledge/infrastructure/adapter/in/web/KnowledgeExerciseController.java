@@ -20,7 +20,7 @@ import java.util.Base64;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/public/knowledge/sheets/{slug}/exercise")
+@RequestMapping("/api/public/knowledge")
 @RequiredArgsConstructor
 @Tag(name = "Knowledge - Devoirs", description = "Devoir pratique d'une fiche et sa correction")
 public class KnowledgeExerciseController {
@@ -36,17 +36,35 @@ public class KnowledgeExerciseController {
                                     @Size(max = 7) String mixedColor) {
     }
 
-    @GetMapping
+    @GetMapping("/sheets/{slug}/exercise")
     @Operation(summary = "Devoir propose pour une fiche")
     public ResponseEntity<Exercise> exercise(@PathVariable String slug) {
         return ResponseEntity.ok(exerciseService.exerciseFor(slug));
     }
 
-    @PostMapping("/review")
-    @Operation(summary = "Corriger le travail rendu")
+    @PostMapping("/sheets/{slug}/exercise/review")
+    @Operation(summary = "Corriger le travail rendu pour une fiche")
     public ResponseEntity<ExerciseReview> review(@PathVariable String slug,
                                                  @Valid @RequestBody SubmissionRequest request,
                                                  HttpServletRequest http) {
+        return ResponseEntity.ok(exerciseService.review(slug, submission(request), http.getRemoteAddr()));
+    }
+
+    @GetMapping("/roadmaps/{slug}/exercise")
+    @Operation(summary = "Exercice final d'une roadmap")
+    public ResponseEntity<Exercise> finalExercise(@PathVariable String slug) {
+        return ResponseEntity.ok(exerciseService.finalExerciseFor(slug));
+    }
+
+    @PostMapping("/roadmaps/{slug}/exercise/review")
+    @Operation(summary = "Corriger le travail rendu pour l'exercice final d'une roadmap")
+    public ResponseEntity<ExerciseReview> reviewFinal(@PathVariable String slug,
+                                                      @Valid @RequestBody SubmissionRequest request,
+                                                      HttpServletRequest http) {
+        return ResponseEntity.ok(exerciseService.reviewFinal(slug, submission(request), http.getRemoteAddr()));
+    }
+
+    private static ExerciseSubmission submission(SubmissionRequest request) {
         byte[] png = Base64.getDecoder().decode(request.canvas().replaceFirst("^data:image/png;base64,", ""));
         // Les dimensions sont lues avant tout decodage : une image enorme saturerait la memoire.
         if (png.length < 24 || java.nio.ByteBuffer.wrap(png, 16, 4).getInt() > 1280
@@ -57,7 +75,6 @@ public class KnowledgeExerciseController {
                 : request.pigments().stream()
                 .map(p -> new ExerciseSubmission.Pigment(p.name(), p.parts()))
                 .toList();
-        return ResponseEntity.ok(exerciseService.review(slug,
-                new ExerciseSubmission(png, pigments, request.mixedColor()), http.getRemoteAddr()));
+        return new ExerciseSubmission(png, pigments, request.mixedColor());
     }
 }

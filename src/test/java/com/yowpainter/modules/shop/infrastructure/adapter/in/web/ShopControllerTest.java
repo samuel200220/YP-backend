@@ -92,8 +92,10 @@ class ShopControllerTest {
         when(userResolver.requireEmail(any())).thenReturn("buyer@example.com");
         when(shopService.placeOrder(eq("buyer@example.com"), eq("atelier"), any()))
                 .thenReturn(OrderResponse.builder().id(orderId).status(OrderStatus.PENDING_PAYMENT).build());
-        when(shopService.getOrderById(orderId)).thenReturn(
-                OrderResponse.builder().id(orderId).totalAmount(new BigDecimal("25.50")).build());
+        UUID buyerId = UUID.randomUUID();
+        when(userResolver.requireUserId(any())).thenReturn(buyerId);
+        when(shopService.getOrderById(orderId)).thenReturn(OrderResponse.builder().id(orderId).buyerId(buyerId)
+                .status(OrderStatus.PENDING_PAYMENT).totalAmount(new BigDecimal("25.50")).build());
         when(shopService.getArtistSlugForOrder(orderId)).thenReturn("atelier");
         when(paymentService.initiatePayment(eq(orderId), eq("ORDER"), eq(new BigDecimal("25.50")),
                 eq("atelier"), eq("buyer@example.com"), eq("237600000001")))
@@ -122,6 +124,21 @@ class ShopControllerTest {
 
         verify(paymentService).initiatePayment(orderId, "ORDER", new BigDecimal("25.50"),
                 "atelier", "buyer@example.com", "237600000001");
+    }
+
+    @Test
+    @WithMockUser(roles = "BUYER")
+    void aBuyerCannotPayAnotherBuyersOrder() throws Exception {
+        UUID orderId = UUID.randomUUID();
+        when(userResolver.requireUserId(any())).thenReturn(UUID.randomUUID());
+        when(shopService.getOrderById(orderId)).thenReturn(OrderResponse.builder().id(orderId)
+                .buyerId(UUID.randomUUID()).status(OrderStatus.PENDING_PAYMENT).build());
+
+        mockMvc.perform(post("/api/shop/orders/" + orderId + "/checkout")
+                        .with(SecurityMockMvcRequestPostProcessors.user("buyer").roles("BUYER"))
+                        .param("phoneNumber", "237600000001"))
+                .andExpect(status().is4xxClientError());
+        org.mockito.Mockito.verifyNoInteractions(paymentService);
     }
 
     @Test

@@ -132,7 +132,7 @@ class KnowledgeRoadmapServiceTest {
     }
 
     @Test
-    void submitMovesRoadmapToReview() {
+    void validatedArtistPublishesRoadmapDirectly() {
         KnowledgeRoadmap roadmap = ownedRoadmap(ContentStatus.REJECTED,
                 sheet("Glacis", ContentStatus.PUBLISHED, UUID.randomUUID()));
         roadmap.setRejectionReason("Etapes trop vagues");
@@ -140,8 +140,9 @@ class KnowledgeRoadmapServiceTest {
 
         RoadmapResponse response = service.submit(artist, roadmap.getId());
 
-        assertThat(response.getStatus()).isEqualTo(ContentStatus.REVIEW);
+        assertThat(response.getStatus()).isEqualTo(ContentStatus.PUBLISHED);
         assertThat(roadmap.getSubmittedAt()).isNotNull();
+        assertThat(roadmap.getPublishedAt()).isNotNull();
         assertThat(roadmap.getRejectionReason()).isNull();
     }
 

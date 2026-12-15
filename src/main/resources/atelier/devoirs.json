@@ -695,5 +695,674 @@
    "Blanc de titane"
   ],
   "minItems": 0
+ },
+ "le-blanc-de-plomb": {
+  "kind": "MIX",
+  "title": "Un blanc chaud",
+  "instructions": "Onglet « Mélanger » : 3 parts de Blanc de titane + 1 part d'Ocre jaune.\nCliquez « Peindre avec cette couleur ».\nDessinez un grand rond plein (Cercle puis Remplir).",
+  "criteria": [
+   "Onglet « Mélanger » : 3 parts de Blanc de titane + 1 part d'Ocre jaune.",
+   "Cliquez « Peindre avec cette couleur ».",
+   "Dessinez un grand rond plein (Cercle puis Remplir)."
+  ],
+  "colors": [
+   "Blanc de titane",
+   "Ocre jaune"
+  ],
+  "minItems": 0
+ },
+ "le-jaune-de-cadmium": {
+  "kind": "DRAWING",
+  "title": "Un tournesol",
+  "instructions": "Dessinez 8 pétales Jaune autour d'un rond (Pinceau).\nRemplissez le cœur en Sienne.\nAjoutez une ombre Ocre sous les pétales.",
+  "criteria": [
+   "Dessinez 8 pétales Jaune autour d'un rond (Pinceau).",
+   "Remplissez le cœur en Sienne.",
+   "Ajoutez une ombre Ocre sous les pétales."
+  ],
+  "colors": [
+   "Jaune de cadmium",
+   "Ocre jaune",
+   "Terre de Sienne brûlée"
+  ],
+  "minItems": 0
+ },
+ "roadmap:aquarelle-premiers-pas": {
+  "kind": "DRAWING",
+  "title": "Final : un ciel à l'aquarelle",
+  "instructions": "Surligneur : 3 bandes Bleu, d'opacité 100 %, 60 % puis 30 %.\nAérographe : fondez un nuage Ocre en bas du ciel.\nLaissez une zone vierge, comme un papier réservé.",
+  "criteria": [
+   "Surligneur : 3 bandes Bleu, d'opacité 100 %, 60 % puis 30 %.",
+   "Aérographe : fondez un nuage Ocre en bas du ciel.",
+   "Laissez une zone vierge, comme un papier réservé."
+  ],
+  "colors": [
+   "Bleu outremer",
+   "Ocre jaune"
+  ],
+  "minItems": 0
+ },
+ "roadmap:paysage-a-l-huile": {
+  "kind": "DRAWING",
+  "title": "Final : un paysage en 3 plans",
+  "instructions": "Dessinez une colline Vert devant (100 %).\nDerrière, 2 collines Bleu : 60 % puis 25 %.\nAjoutez un soleil Ocre sur l'horizon.",
+  "criteria": [
+   "Dessinez une colline Vert devant (100 %).",
+   "Derrière, 2 collines Bleu : 60 % puis 25 %.",
+   "Ajoutez un soleil Ocre sur l'horizon."
+  ],
+  "colors": [
+   "Vert émeraude",
+   "Bleu outremer",
+   "Ocre jaune"
+  ],
+  "minItems": 0
+ },
+ "roadmap:portrait-lumiere": {
+  "kind": "DRAWING",
+  "title": "Final : une boule éclairée",
+  "instructions": "Peignez le fond en Noir.\nPeignez une boule Ocre, ombrée en Noir d'un seul côté.\nAdoucissez le bord de l'ombre à l'Aérographe (30 %).",
+  "criteria": [
+   "Peignez le fond en Noir.",
+   "Peignez une boule Ocre, ombrée en Noir d'un seul côté.",
+   "Adoucissez le bord de l'ombre à l'Aérographe (30 %)."
+  ],
+  "colors": [
+   "Noir d’ivoire",
+   "Ocre jaune"
+  ],
+  "minItems": 0
+ },
+ "roadmap:comprendre-la-couleur": {
+  "kind": "MIX",
+  "title": "Final : un brun profond",
+  "instructions": "Onglet « Mélanger » : 3 parts de Sienne + 1 part de Bleu + 1 part de Rouge.\nCliquez « Peindre avec cette couleur ».\nDessinez un grand rond plein.",
+  "criteria": [
+   "Onglet « Mélanger » : 3 parts de Sienne + 1 part de Bleu + 1 part de Rouge.",
+   "Cliquez « Peindre avec cette couleur ».",
+   "Dessinez un grand rond plein."
+  ],
+  "colors": [
+   "Terre de Sienne brûlée",
+   "Bleu outremer",
+   "Rouge de cadmium"
+  ],
+  "minItems": 0
+ },
+ "roadmap:dessiner-avant-de-peindre": {
+  "kind": "DRAWING",
+  "title": "Final : trois vignettes",
+  "instructions": "Rectangle : dessinez 3 cadres côte à côte.\nDans chacun, une composition différente.\nUtilisez au moins 3 valeurs de gris (opacité 100 %, 50 %, 20 %).",
+  "criteria": [
+   "Rectangle : dessinez 3 cadres côte à côte.",
+   "Dans chacun, une composition différente.",
+   "Utilisez au moins 3 valeurs de gris (opacité 100 %, 50 %, 20 %)."
+  ],
+  "colors": [
+   "Noir d’ivoire"
+  ],
+  "minItems": 0
+ },
+ "roadmap:atelier-sans-danger": {
+  "kind": "DRAWING",
+  "title": "Final : l'atelier sûr",
+  "instructions": "Dessinez la pièce (Rectangle Noir) avec une fenêtre.\nTracez en Bleu une flèche d'air frais vers la fenêtre.\nAjoutez un triangle Rouge d'avertissement près du solvant.",
+  "criteria": [
+   "Dessinez la pièce (Rectangle Noir) avec une fenêtre.",
+   "Tracez en Bleu une flèche d'air frais vers la fenêtre.",
+   "Ajoutez un triangle Rouge d'avertissement près du solvant."
+  ],
+  "colors": [
+   "Noir d’ivoire",
+   "Rouge de cadmium",
+   "Bleu outremer"
+  ],
+  "minItems": 0
+ },
+ "roadmap:acrylique-en-pratique": {
+  "kind": "DRAWING",
+  "title": "Final : couches rapides",
+  "instructions": "Remplissez un grand carré Bleu.\nPar-dessus, 3 touches Rouge à la Calligraphie.\nTerminez par 2 touches Jaune.",
+  "criteria": [
+   "Remplissez un grand carré Bleu.",
+   "Par-dessus, 3 touches Rouge à la Calligraphie.",
+   "Terminez par 2 touches Jaune."
+  ],
+  "colors": [
+   "Bleu outremer",
+   "Rouge de cadmium",
+   "Jaune de cadmium"
+  ],
+  "minItems": 0
+ },
+ "roadmap:techniques-des-maitres": {
+  "kind": "DRAWING",
+  "title": "Final : grisaille puis glacis",
+  "instructions": "Peignez une boule en grisaille : Noir à 100 %, 50 % et 20 %.\nPosez un glacis Ocre à 25 % par-dessus.\nLa grisaille doit rester visible.",
+  "criteria": [
+   "Peignez une boule en grisaille : Noir à 100 %, 50 % et 20 %.",
+   "Posez un glacis Ocre à 25 % par-dessus.",
+   "La grisaille doit rester visible."
+  ],
+  "colors": [
+   "Noir d’ivoire",
+   "Ocre jaune"
+  ],
+  "minItems": 0
+ },
+ "roadmap:preparer-ses-supports": {
+  "kind": "DRAWING",
+  "title": "Final : préparer puis peindre",
+  "instructions": "Couvrez la toile d'un fond Ocre à 30 % (2 couches croisées).\nDessinez dessus une pomme en Sienne (100 %).\nLe fond reste visible autour.",
+  "criteria": [
+   "Couvrez la toile d'un fond Ocre à 30 % (2 couches croisées).",
+   "Dessinez dessus une pomme en Sienne (100 %).",
+   "Le fond reste visible autour."
+  ],
+  "colors": [
+   "Ocre jaune",
+   "Terre de Sienne brûlée"
+  ],
+  "minItems": 0
+ },
+ "roadmap:texture-et-matiere": {
+  "kind": "DRAWING",
+  "title": "Final : une fleur en matière",
+  "instructions": "Calligraphie, grosse taille : 5 pétales Rouge épais.\nAérographe : un cœur Jaune en points.\nAucun aplat lisse.",
+  "criteria": [
+   "Calligraphie, grosse taille : 5 pétales Rouge épais.",
+   "Aérographe : un cœur Jaune en points.",
+   "Aucun aplat lisse."
+  ],
+  "colors": [
+   "Rouge de cadmium",
+   "Jaune de cadmium"
+  ],
+  "minItems": 0
+ },
+ "roadmap:initiation-huile": {
+  "kind": "DRAWING",
+  "title": "Final : une pomme à l'huile",
+  "instructions": "Esquissez une pomme en Bleu (opacité 40 %).\nRemplissez-la d'Ocre (100 %).\nAjoutez l'ombre en Sienne.",
+  "criteria": [
+   "Esquissez une pomme en Bleu (opacité 40 %).",
+   "Remplissez-la d'Ocre (100 %).",
+   "Ajoutez l'ombre en Sienne."
+  ],
+  "colors": [
+   "Bleu outremer",
+   "Ocre jaune",
+   "Terre de Sienne brûlée"
+  ],
+  "minItems": 0
+ },
+ "roadmap:maitrise-pigments": {
+  "kind": "DRAWING",
+  "title": "Final : trois pigments",
+  "instructions": "Dessinez 3 rectangles pleins : Alizarine, Ocre, Outremer.\nAu-dessus de chacun, un petit rond du même pigment à 40 %.\nLes 3 pigments doivent se distinguer.",
+  "criteria": [
+   "Dessinez 3 rectangles pleins : Alizarine, Ocre, Outremer.",
+   "Au-dessus de chacun, un petit rond du même pigment à 40 %.",
+   "Les 3 pigments doivent se distinguer."
+  ],
+  "colors": [
+   "Alizarine cramoisie",
+   "Ocre jaune",
+   "Bleu outremer"
+  ],
+  "minItems": 0
+ },
+ "roadmap:techniques-glacis": {
+  "kind": "DRAWING",
+  "title": "Final : superposer les glacis",
+  "instructions": "Peignez une forme Ocre (100 %).\nPosez par-dessus 3 voiles Alizarine à 20 %.\nAjoutez un voile Bleu à 20 % sur un côté.",
+  "criteria": [
+   "Peignez une forme Ocre (100 %).",
+   "Posez par-dessus 3 voiles Alizarine à 20 %.",
+   "Ajoutez un voile Bleu à 20 % sur un côté."
+  ],
+  "colors": [
+   "Ocre jaune",
+   "Alizarine cramoisie",
+   "Bleu outremer"
+  ],
+  "minItems": 0
+ },
+ "roadmap:academy-realist-art-fondamental": {
+  "kind": "DRAWING",
+  "title": "Final : une sphère de plâtre",
+  "instructions": "Dessinez un cercle (Cercle).\nModelez-le en 3 valeurs : Noir à 100 %, 50 %, 20 %.\nAjoutez l'ombre portée au sol.",
+  "criteria": [
+   "Dessinez un cercle (Cercle).",
+   "Modelez-le en 3 valeurs : Noir à 100 %, 50 %, 20 %.",
+   "Ajoutez l'ombre portée au sol."
+  ],
+  "colors": [
+   "Noir d’ivoire"
+  ],
+  "minItems": 0
+ },
+ "roadmap:army-painter-figurine": {
+  "kind": "DRAWING",
+  "title": "Final : une base propre",
+  "instructions": "Dessinez une petite figurine simple (Rectangle + Cercle).\nPosez la couche de base Rouge, bien couvrante (100 %).\nAjoutez les ombres en Noir à 30 %.",
+  "criteria": [
+   "Dessinez une petite figurine simple (Rectangle + Cercle).",
+   "Posez la couche de base Rouge, bien couvrante (100 %).",
+   "Ajoutez les ombres en Noir à 30 %."
+  ],
+  "colors": [
+   "Rouge de cadmium",
+   "Noir d’ivoire"
+  ],
+  "minItems": 0
+ },
+ "roadmap:atelier-sight-size": {
+  "kind": "DRAWING",
+  "title": "Final : une forme mesurée",
+  "instructions": "Dessinez un rectangle repère (Rectangle).\nTracez 3 points de mesure (Ligne) sur ses bords.\nDessinez l'objet à l'intérieur, sans dépasser.",
+  "criteria": [
+   "Dessinez un rectangle repère (Rectangle).",
+   "Tracez 3 points de mesure (Ligne) sur ses bords.",
+   "Dessinez l'objet à l'intérieur, sans dépasser."
+  ],
+  "colors": [
+   "Noir d’ivoire"
+  ],
+  "minItems": 0
+ },
+ "roadmap:bargue-cours-de-dessin": {
+  "kind": "LINE",
+  "title": "Final : trois traits de contour",
+  "instructions": "Crayon : tracez 3 longs contours.\nIls ne doivent pas se toucher.",
+  "criteria": [
+   "Crayon : tracez 3 longs contours.",
+   "Ils ne doivent pas se toucher."
+  ],
+  "colors": [
+   "Noir d’ivoire"
+  ],
+  "minItems": 3
+ },
+ "roadmap:betty-edwards-cinq-competences": {
+  "kind": "DRAWING",
+  "title": "Final : dessiner un espace négatif",
+  "instructions": "Dessinez une chaise vue de côté en Noir (Crayon).\nRemplissez l'espace vide entre ses pieds (Remplir).",
+  "criteria": [
+   "Dessinez une chaise vue de côté en Noir (Crayon).",
+   "Remplissez l'espace vide entre ses pieds (Remplir)."
+  ],
+  "colors": [
+   "Noir d’ivoire"
+  ],
+  "minItems": 0
+ },
+ "roadmap:ctrl-paint-bibliotheque": {
+  "kind": "DRAWING",
+  "title": "Final : un croquis en calques",
+  "instructions": "Croquis en Noir (Crayon fin).\nPar-dessus, 3 aplats Bleu à 30 % (comme un calque de couleur).\nAjoutez les lumières à la Gomme.",
+  "criteria": [
+   "Croquis en Noir (Crayon fin).",
+   "Par-dessus, 3 aplats Bleu à 30 % (comme un calque de couleur).",
+   "Ajoutez les lumières à la Gomme."
+  ],
+  "colors": [
+   "Noir d’ivoire",
+   "Bleu outremer"
+  ],
+  "minItems": 0
+ },
+ "roadmap:ctrl-paint-painting-101": {
+  "kind": "DRAWING",
+  "title": "Final : pinceau, gomme, flou",
+  "instructions": "Pinceau : peignez une forme Bleu.\nGomme : sculptez-y un reflet.\nAérographe Ocre à 30 % : fondez le bord.",
+  "criteria": [
+   "Pinceau : peignez une forme Bleu.",
+   "Gomme : sculptez-y un reflet.",
+   "Aérographe Ocre à 30 % : fondez le bord."
+  ],
+  "colors": [
+   "Bleu outremer",
+   "Ocre jaune"
+  ],
+  "minItems": 0
+ },
+ "roadmap:domestika-fresque-interieure": {
+  "kind": "DRAWING",
+  "title": "Final : une maquette de mur",
+  "instructions": "Dessinez le mur (Rectangle).\nDivisez-le en 3 zones de couleur : Ocre, Vert, Sienne.\nRemplissez-les (100 %).",
+  "criteria": [
+   "Dessinez le mur (Rectangle).",
+   "Divisez-le en 3 zones de couleur : Ocre, Vert, Sienne.",
+   "Remplissez-les (100 %)."
+  ],
+  "colors": [
+   "Ocre jaune",
+   "Vert émeraude",
+   "Terre de Sienne brûlée"
+  ],
+  "minItems": 0
+ },
+ "roadmap:evolve-grayscale-couleur": {
+  "kind": "DRAWING",
+  "title": "Final : du gris à la couleur",
+  "instructions": "Peignez une boule en gris : Noir à 100 %, 50 %, 20 %.\nÀ côté, la même boule en Rouge à 100 %, 50 %, 20 %.\nLes deux boules ont le même éclairage.",
+  "criteria": [
+   "Peignez une boule en gris : Noir à 100 %, 50 %, 20 %.",
+   "À côté, la même boule en Rouge à 100 %, 50 %, 20 %.",
+   "Les deux boules ont le même éclairage."
+  ],
+  "colors": [
+   "Noir d’ivoire",
+   "Rouge de cadmium"
+  ],
+  "minItems": 0
+ },
+ "roadmap:fresque-buon-fresco": {
+  "kind": "DRAWING",
+  "title": "Final : une giornata",
+  "instructions": "Délimitez une zone (Rectangle) : votre journée de travail.\nPeignez-y un motif Ocre et Sienne, sans gommer.\nNe dépassez pas de la zone.",
+  "criteria": [
+   "Délimitez une zone (Rectangle) : votre journée de travail.",
+   "Peignez-y un motif Ocre et Sienne, sans gommer.",
+   "Ne dépassez pas de la zone."
+  ],
+  "colors": [
+   "Ocre jaune",
+   "Terre de Sienne brûlée"
+  ],
+  "minItems": 0
+ },
+ "roadmap:fresque-collective-12-etapes": {
+  "kind": "DRAWING",
+  "title": "Final : la maquette collective",
+  "instructions": "Dessinez un cadre divisé en 6 cases (Rectangle, Ligne).\nRemplissez chaque case d'une couleur : Rouge, Jaune, Bleu.\nDeux cases voisines n'ont pas la même couleur.",
+  "criteria": [
+   "Dessinez un cadre divisé en 6 cases (Rectangle, Ligne).",
+   "Remplissez chaque case d'une couleur : Rouge, Jaune, Bleu.",
+   "Deux cases voisines n'ont pas la même couleur."
+  ],
+  "colors": [
+   "Rouge de cadmium",
+   "Jaune de cadmium",
+   "Bleu outremer"
+  ],
+  "minItems": 0
+ },
+ "roadmap:gongbi-methode": {
+  "kind": "DRAWING",
+  "title": "Final : contour puis lavis",
+  "instructions": "Tracez le contour d'une fleur en Noir (Crayon fin).\nPosez un lavis Alizarine à 25 % à l'intérieur.\nLe contour reste net.",
+  "criteria": [
+   "Tracez le contour d'une fleur en Noir (Crayon fin).",
+   "Posez un lavis Alizarine à 25 % à l'intérieur.",
+   "Le contour reste net."
+  ],
+  "colors": [
+   "Noir d’ivoire",
+   "Alizarine cramoisie"
+  ],
+  "minItems": 0
+ },
+ "roadmap:grand-central-annee-dessin": {
+  "kind": "DRAWING",
+  "title": "Final : une pose rapide",
+  "instructions": "Dessinez un personnage en 5 traits (Crayon).\nAjoutez le poids : une ombre Noir à 40 % sous lui.\nPas de détails.",
+  "criteria": [
+   "Dessinez un personnage en 5 traits (Crayon).",
+   "Ajoutez le poids : une ombre Noir à 40 % sous lui.",
+   "Pas de détails."
+  ],
+  "colors": [
+   "Noir d’ivoire"
+  ],
+  "minItems": 0
+ },
+ "roadmap:gurney-gamut-mapping": {
+  "kind": "DRAWING",
+  "title": "Final : une gamme restreinte",
+  "instructions": "Dessinez 3 cercles qui se touchent.\nRemplissez-les Rouge, Jaune, Bleu.\nDans chaque zone de contact, mélangez à l'Aérographe.",
+  "criteria": [
+   "Dessinez 3 cercles qui se touchent.",
+   "Remplissez-les Rouge, Jaune, Bleu.",
+   "Dans chaque zone de contact, mélangez à l'Aérographe."
+  ],
+  "colors": [
+   "Rouge de cadmium",
+   "Jaune de cadmium",
+   "Bleu outremer"
+  ],
+  "minItems": 0
+ },
+ "roadmap:hexaemeron-icone": {
+  "kind": "DRAWING",
+  "title": "Final : un visage d'icône",
+  "instructions": "Peignez un fond Jaune (100 %).\nDessinez un visage Ocre ovale.\nAjoutez les contours et la lumière en Sienne.",
+  "criteria": [
+   "Peignez un fond Jaune (100 %).",
+   "Dessinez un visage Ocre ovale.",
+   "Ajoutez les contours et la lumière en Sienne."
+  ],
+  "colors": [
+   "Ocre jaune",
+   "Terre de Sienne brûlée",
+   "Jaune de cadmium"
+  ],
+  "minItems": 0
+ },
+ "roadmap:incamminati-beaux-arts": {
+  "kind": "DRAWING",
+  "title": "Final : nature morte en 3 volumes",
+  "instructions": "Dessinez une sphère, un cube et un cône (Cercle, Rectangle, Triangle).\nRemplissez-les : Rouge, Vert, Ocre.\nAjoutez les 3 ombres portées.",
+  "criteria": [
+   "Dessinez une sphère, un cube et un cône (Cercle, Rectangle, Triangle).",
+   "Remplissez-les : Rouge, Vert, Ocre.",
+   "Ajoutez les 3 ombres portées."
+  ],
+  "colors": [
+   "Rouge de cadmium",
+   "Vert émeraude",
+   "Ocre jaune"
+  ],
+  "minItems": 0
+ },
+ "roadmap:liquitex-puddle-pour": {
+  "kind": "DRAWING",
+  "title": "Final : une flaque de couleur",
+  "instructions": "Dessinez une grande flaque ronde Bleu (Pinceau).\nAjoutez une flaque Jaune qui la touche.\nFondez la jonction à l'Aérographe.",
+  "criteria": [
+   "Dessinez une grande flaque ronde Bleu (Pinceau).",
+   "Ajoutez une flaque Jaune qui la touche.",
+   "Fondez la jonction à l'Aérographe."
+  ],
+  "colors": [
+   "Bleu outremer",
+   "Jaune de cadmium"
+  ],
+  "minItems": 0
+ },
+ "roadmap:mfa-bambou-encre": {
+  "kind": "LINE",
+  "title": "Final : quatre tiges de bambou",
+  "instructions": "Pinceau : tracez 4 tiges, d'un seul geste chacune.\nElles ne doivent pas se toucher.",
+  "criteria": [
+   "Pinceau : tracez 4 tiges, d'un seul geste chacune.",
+   "Elles ne doivent pas se toucher."
+  ],
+  "colors": [
+   "Noir d’ivoire"
+  ],
+  "minItems": 4
+ },
+ "roadmap:rbge-illustration-botanique": {
+  "kind": "DRAWING",
+  "title": "Final : une feuille de botaniste",
+  "instructions": "Dessinez une feuille en Noir (Crayon fin).\nRemplissez-la en Vert.\nAjoutez les nervures en Jaune à 50 %.",
+  "criteria": [
+   "Dessinez une feuille en Noir (Crayon fin).",
+   "Remplissez-la en Vert.",
+   "Ajoutez les nervures en Jaune à 50 %."
+  ],
+  "colors": [
+   "Vert émeraude",
+   "Jaune de cadmium",
+   "Noir d’ivoire"
+  ],
+  "minItems": 0
+ },
+ "roadmap:sadie-valeri-dessin-classique": {
+  "kind": "DRAWING",
+  "title": "Final : un drapé en 3 valeurs",
+  "instructions": "Dessinez un drapé (3 plis, Crayon).\nOmbrez en 3 valeurs : 100 %, 50 %, 20 %.\nLes plis ont un côté clair et un côté sombre.",
+  "criteria": [
+   "Dessinez un drapé (3 plis, Crayon).",
+   "Ombrez en 3 valeurs : 100 %, 50 %, 20 %.",
+   "Les plis ont un côté clair et un côté sombre."
+  ],
+  "colors": [
+   "Noir d’ivoire"
+  ],
+  "minItems": 0
+ },
+ "roadmap:schmid-nuanciers": {
+  "kind": "DRAWING",
+  "title": "Final : un nuancier",
+  "instructions": "Dessinez une grille 3 × 3 (Rectangle).\n1re ligne : Rouge, Jaune, Bleu à 100 %.\n2e et 3e lignes : les mêmes à 60 % et 30 %.",
+  "criteria": [
+   "Dessinez une grille 3 × 3 (Rectangle).",
+   "1re ligne : Rouge, Jaune, Bleu à 100 %.",
+   "2e et 3e lignes : les mêmes à 60 % et 30 %."
+  ],
+  "colors": [
+   "Rouge de cadmium",
+   "Jaune de cadmium",
+   "Bleu outremer"
+  ],
+  "minItems": 0
+ },
+ "roadmap:uga-materiaux-historiques": {
+  "kind": "DRAWING",
+  "title": "Final : trois techniques",
+  "instructions": "Dessinez 3 carrés.\nLe 1er : hachures fines (Crayon, Ocre). Le 2e : lavis léger (Surligneur, Bleu, 30 %).\nLe 3e : aplat opaque (Alizarine, 100 %).",
+  "criteria": [
+   "Dessinez 3 carrés.",
+   "Le 1er : hachures fines (Crayon, Ocre). Le 2e : lavis léger (Surligneur, Bleu, 30 %).",
+   "Le 3e : aplat opaque (Alizarine, 100 %)."
+  ],
+  "colors": [
+   "Ocre jaune",
+   "Bleu outremer",
+   "Alizarine cramoisie"
+  ],
+  "minItems": 0
+ },
+ "roadmap:usi-tempera-oeuf": {
+  "kind": "DRAWING",
+  "title": "Final : modelé par hachures",
+  "instructions": "Dessinez un cercle.\nModelez-le uniquement par fines hachures (Ocre, puis Sienne).\nAucun aplat.",
+  "criteria": [
+   "Dessinez un cercle.",
+   "Modelez-le uniquement par fines hachures (Ocre, puis Sienne).",
+   "Aucun aplat."
+  ],
+  "colors": [
+   "Ocre jaune",
+   "Terre de Sienne brûlée"
+  ],
+  "minItems": 0
+ },
+ "roadmap:utah-mural-urbain": {
+  "kind": "DRAWING",
+  "title": "Final : un mur en grand",
+  "instructions": "Dessinez le mur (Rectangle) et sa grille de report (Ligne).\nPeignez un grand motif : Vert, Jaune, Rouge.\nLe motif occupe toute la largeur.",
+  "criteria": [
+   "Dessinez le mur (Rectangle) et sa grille de report (Ligne).",
+   "Peignez un grand motif : Vert, Jaune, Rouge.",
+   "Le motif occupe toute la largeur."
+  ],
+  "colors": [
+   "Vert émeraude",
+   "Jaune de cadmium",
+   "Rouge de cadmium"
+  ],
+  "minItems": 0
+ },
+ "roadmap:virtual-art-academy-huile": {
+  "kind": "DRAWING",
+  "title": "Final : une étude à l'huile",
+  "instructions": "Ébauche maigre : esquissez une pomme en Bleu à 40 %.\nCouche grasse : remplissez-la d'Ocre (100 %).\nOmbre en Sienne.",
+  "criteria": [
+   "Ébauche maigre : esquissez une pomme en Bleu à 40 %.",
+   "Couche grasse : remplissez-la d'Ocre (100 %).",
+   "Ombre en Sienne."
+  ],
+  "colors": [
+   "Bleu outremer",
+   "Ocre jaune",
+   "Terre de Sienne brûlée"
+  ],
+  "minItems": 0
+ },
+ "roadmap:watts-huile-fondamentaux": {
+  "kind": "DRAWING",
+  "title": "Final : essuyage à la terre d'ombre",
+  "instructions": "Couvrez la toile de Sienne à 40 %.\nGommez les lumières d'une pomme.\nAjoutez les ombres en Sienne à 100 %.",
+  "criteria": [
+   "Couvrez la toile de Sienne à 40 %.",
+   "Gommez les lumières d'une pomme.",
+   "Ajoutez les ombres en Sienne à 100 %."
+  ],
+  "colors": [
+   "Terre de Sienne brûlée"
+  ],
+  "minItems": 0
+ },
+ "roadmap:watts-nature-morte-1": {
+  "kind": "DRAWING",
+  "title": "Final : trois palettes",
+  "instructions": "Dessinez 3 pommes côte à côte.\nLa 1re en Sienne, la 2e en Bleu, la 3e en Noir.\nChacune en 3 valeurs.",
+  "criteria": [
+   "Dessinez 3 pommes côte à côte.",
+   "La 1re en Sienne, la 2e en Bleu, la 3e en Noir.",
+   "Chacune en 3 valeurs."
+  ],
+  "colors": [
+   "Terre de Sienne brûlée",
+   "Bleu outremer",
+   "Noir d’ivoire"
+  ],
+  "minItems": 0
+ },
+ "roadmap:watts-portrait-zorn": {
+  "kind": "DRAWING",
+  "title": "Final : un portrait Zorn",
+  "instructions": "Dessinez un visage ovale en Ocre.\nAjoutez les joues en Rouge à 30 %.\nOmbrez en Noir à 40 %.",
+  "criteria": [
+   "Dessinez un visage ovale en Ocre.",
+   "Ajoutez les joues en Rouge à 30 %.",
+   "Ombrez en Noir à 40 %."
+  ],
+  "colors": [
+   "Ocre jaune",
+   "Rouge de cadmium",
+   "Noir d’ivoire"
+  ],
+  "minItems": 0
+ },
+ "roadmap:will-kemp-acrylique-debutant": {
+  "kind": "DRAWING",
+  "title": "Final : un projet simple",
+  "instructions": "Remplissez un fond Bleu.\nPeignez un soleil Jaune et un toit Rouge.\nAjoutez une texture à la Calligraphie.",
+  "criteria": [
+   "Remplissez un fond Bleu.",
+   "Peignez un soleil Jaune et un toit Rouge.",
+   "Ajoutez une texture à la Calligraphie."
+  ],
+  "colors": [
+   "Bleu outremer",
+   "Jaune de cadmium",
+   "Rouge de cadmium"
+  ],
+  "minItems": 0
  }
 }

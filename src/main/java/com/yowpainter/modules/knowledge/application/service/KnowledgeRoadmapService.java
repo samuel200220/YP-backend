@@ -137,8 +137,11 @@ public class KnowledgeRoadmapService {
         requireActiveArtist(artist);
         requireStatus(roadmap.getStatus(), LABEL, "soumise", ContentStatus.DRAFT, ContentStatus.REJECTED);
         validateForSubmission(roadmap);
-        roadmap.setStatus(ContentStatus.REVIEW);
-        roadmap.setSubmittedAt(LocalDateTime.now());
+        // Artiste valide : publication directe (voir KnowledgeSheetService#submit).
+        LocalDateTime now = LocalDateTime.now();
+        roadmap.setStatus(ContentStatus.PUBLISHED);
+        roadmap.setSubmittedAt(now);
+        roadmap.setPublishedAt(now);
         roadmap.setRejectionReason(null);
         return toDetail(roadmapRepository.save(roadmap), false);
     }
@@ -223,6 +226,7 @@ public class KnowledgeRoadmapService {
                                 .toList())
                         .build())
                 .toList());
+        ExerciseSupport.fromStoredJson(roadmap.getExerciseJson()).ifPresent(response::setExercise);
         response.setRejectionReason(roadmap.getRejectionReason());
         response.setSubmittedAt(roadmap.getSubmittedAt());
         response.setReviewedAt(roadmap.getReviewedAt());
@@ -242,6 +246,9 @@ public class KnowledgeRoadmapService {
         roadmap.setLevel(request.getLevel());
         roadmap.setCategory(request.getCategoryId() != null ? taxonomyService.requireCategory(request.getCategoryId()) : null);
         roadmap.setCoverImageUrl(trimToNull(request.getCoverImageUrl()));
+        if (request.getExercise() != null) {
+            roadmap.setExerciseJson(ExerciseSupport.toStoredJson(request.getExercise()));
+        }
 
         Map<UUID, KnowledgeSheet> sheetsById = loadReferencedSheets(roadmap.getAuthorId(), request.getSteps());
         List<KnowledgeRoadmapStep> steps = new ArrayList<>();

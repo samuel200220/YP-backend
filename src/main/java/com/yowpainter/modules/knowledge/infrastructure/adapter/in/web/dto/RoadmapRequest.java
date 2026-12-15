@@ -41,6 +41,10 @@ public class RoadmapRequest {
     @Size(max = 1000)
     private String coverImageUrl;
 
+    /** Exercice final du parcours (facultatif : un exercice est compose a partir des etapes sinon). */
+    @Valid
+    private ExerciseRequest exercise;
+
     @Valid
     @NotEmpty(message = "Ajoutez au moins une etape")
     @Size(max = 50, message = "50 etapes maximum")
