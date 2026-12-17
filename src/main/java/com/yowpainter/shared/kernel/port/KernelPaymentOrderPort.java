@@ -37,4 +37,7 @@ public interface KernelPaymentOrderPort {
 
     /** GET /api/payments/orders/{id} */
     KernelPaymentOrderResponseDto getPayment(String orderId, UUID organizationId);
+
+    /** GET /api/payments/orders?limit=... */
+    java.util.List<KernelPaymentOrderResponseDto> listPaymentOrders(Integer limit, UUID organizationId);
 }

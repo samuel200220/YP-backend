@@ -82,6 +82,12 @@ public class Payment {
     @Column(name = "invoice_id")
     private UUID invoiceId;
 
+    @Column(name = "checkout_session_id")
+    private UUID checkoutSessionId;
+
+    @Column(name = "failure_reason", length = 512)
+    private String failureReason;
+
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;

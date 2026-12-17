@@ -16,9 +16,9 @@ public class YowPainterApplication {
     }
 
     private static void runLiquibaseMigrations() {
-        String url = System.getProperty("SPRING_DATASOURCE_URL");
-        String user = System.getProperty("SPRING_DATASOURCE_USERNAME");
-        String pass = System.getProperty("SPRING_DATASOURCE_PASSWORD");
+        String url = resolveConfig("SPRING_DATASOURCE_URL");
+        String user = resolveConfig("SPRING_DATASOURCE_USERNAME");
+        String pass = resolveConfig("SPRING_DATASOURCE_PASSWORD");
         if (url == null || url.isEmpty()) {
             return;
         }
@@ -40,6 +40,14 @@ public class YowPainterApplication {
             System.err.println("Failed to run Liquibase migrations: " + e.getMessage());
             e.printStackTrace();
         }
+    }
+
+    private static String resolveConfig(String key) {
+        String value = System.getProperty(key);
+        if (value != null && !value.isBlank()) {
+            return value;
+        }
+        return System.getenv(key);
     }
 
     private static void loadEnvFile(String filename) {

@@ -10,7 +10,7 @@ Ce document détaille les procédures de test et de validation de l'inscription,
 
 Comme pour les artistes, les tests de l'acheteur impliquent :
 1.  **Swagger YowPainter Backend (Local/Dev) :** Accessible sur `http://localhost:8090/swagger-ui/index.html`. Permet de tester les endpoints d'inscription, de connexion, de gestion du profil acheteur et d'achat.
-2.  **Swagger KSM Kernel Core (IAM tiers) :** Accessible sur `https://kernel-core.yowyob.com/swagger-ui/index.html`. Permet d'auditer et de vérifier la création des utilisateurs acheteurs côté Kernel.
+2.  **Swagger KSM Kernel Core (IAM tiers) :** Accessible sur `https://kernel-core-dev.yowyob.com/swagger-ui/index.html`. Permet d'auditer et de vérifier la création des utilisateurs acheteurs côté Kernel.
 
 ---
 
@@ -98,10 +98,14 @@ Comme pour les artistes, les tests de l'acheteur impliquent :
 
 ---
 
-### Étape 6 : Parcours d'achat et isolation (Commande et Paiement)
-*   **Interface de test :** **Swagger YowPainter Backend** (authentifié avec le token de l'acheteur)
-*   **Processus :**
-    1.  L'acheteur parcourt les œuvres d'art disponibles via `GET /api/artworks` (les œuvres proviennent des schémas isolés de chaque artiste).
-    2.  L'acheteur initie une commande via `POST /api/orders` en spécifiant l'ID de l'œuvre d'art.
-    3.  La commande est enregistrée dans la base de données spécifique au schéma du tenant de l'artiste vendeur, garantissant l'isolation mais permettant à l'acheteur d'interagir avec la ressource de façon transparente.
-    4.  L'acheteur effectue le paiement en appelant `POST /api/payments/initiate` avec son numéro de téléphone ou identifiant de paiement mobile.
+### Étape 6 : Parcours d'achat, paiement Caisse Yowyob et facturation (Boutique & Événements)
+*   **Interface de test :** **Swagger YowPainter Backend** (authentifié avec le token de l'acheteur) ou interface Next.js (`/shop` → `/cart` → `/checkout`)
+*   **Processus Boutique :**
+    1.  L'acheteur parcourt les produits en vente via `GET /api/shop/v1/public/products` (ou `GET /api/shop/v1/public/{artistSlug}/products`).
+    2.  L'acheteur crée une commande via `POST /api/shop/v1/public/{artistSlug}/orders` (`{ "productId": "...", "quantity": 1, "shippingAddress": "..." }`). La commande est enregistrée au statut `PENDING_PAYMENT` dans le schéma tenant de l'artiste vendeur et le stock est décrémenté.
+    3.  L'acheteur initie la session de paiement via `POST /api/shop/orders/{orderId}/checkout` (aucun numéro Mobile Money requis). Le backend crée une session **Caisse Yowyob** (`POST /api/payments/checkout-sessions`, devise `XAF`, `merchantOrganizationId` = organisation de l'artiste) et renvoie `checkoutUrl` et `sessionId`.
+    4.  L'acheteur ouvre `checkoutUrl` (popup `yowyob-pay` ou redirection), règle avec son **portefeuille YowYob** (code de validation ; recharge Mobile Money disponible dans la caisse si solde insuffisant). Le frontend (sur `postMessage` `yowyob-checkout` ou polling) ou le testeur appelle `GET /api/payment/status/{orderId}` (ou `GET /api/payment/sessions/{sessionId}/status`) jusqu'à obtenir `SUCCEEDED`. Le backend relit `GET /api/payments/checkout-sessions/{sessionId}`, vérifie montant/devise/référence/vendeur, confirme la commande (`PAID`), génère la facture et crédite le portefeuille de l'artiste.
+    5.  L'acheteur consulte ses achats (`GET /api/shop/orders/my-purchases`), son historique de paiements (`GET /api/payment/history`), ses factures (`GET /api/invoices/my-purchases`) et télécharge le PDF officiel (`GET /api/invoices/{invoiceNumber}/pdf` avec `Authorization: Bearer`).
+*   **Processus Événement payant :**
+    1.  Réservation : `POST /api/events/{eventId}/reservations` → renvoie `reservationId`.
+    2.  Paiement : `POST /api/events/reservations/{reservationId}/checkout` → ouverture de `checkoutUrl` (YowYob Payment) → vérification `GET /api/payment/status/{reservationId}` → génération du billet QR code.

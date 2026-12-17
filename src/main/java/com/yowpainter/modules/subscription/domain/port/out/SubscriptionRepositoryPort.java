@@ -7,4 +7,5 @@ public interface SubscriptionRepositoryPort {
 
     Subscription save(Subscription subscription);
     java.util.Optional<Subscription> findByArtistId(UUID artistId);
+    java.util.Optional<Subscription> findByPendingReferenceId(UUID pendingReferenceId);
 }

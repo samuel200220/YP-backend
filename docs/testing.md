@@ -8,7 +8,7 @@ Ce document fournit les procédures détaillées pour tester et valider l'ensemb
 
 Le test complet du système requiert l'interaction avec deux interfaces Swagger distinctes :
 1.  **Swagger YowPainter Backend (Local/Dev) :** Accessible sur `http://localhost:8090/swagger-ui/index.html` (ou l'URL de votre déploiement). C'est l'interface principale pour tester tous les flux métiers et l'authentification des utilisateurs finaux de YowPainter.
-2.  **Swagger KSM Kernel Core (IAM tiers) :** Accessible sur `https://kernel-core.yowyob.com/swagger-ui/index.html`. C'est l'interface pour auditer et vérifier que les ressources d'identité (Utilisateurs, Organisations, Rôles, Permissions) ont bien été provisionnées ou configurées par YowPainter dans le fournisseur IAM.
+2.  **Swagger KSM Kernel Core (IAM tiers) :** Accessible sur `https://kernel-core-dev.yowyob.com/swagger-ui/index.html`. C'est l'interface pour auditer et vérifier que les ressources d'identité (Utilisateurs, Organisations, Rôles, Permissions) ont bien été provisionnées ou configurées par YowPainter dans le fournisseur IAM.
 
 ---
 
@@ -140,14 +140,20 @@ Le backend traduit les erreurs Kernel dans le corps de réponse (`{ "message": .
 
 ---
 
-### Étape 5 : Flux de Commande et Paiement PaymentProvider
-*   **Interface de test :** **Swagger YowPainter Backend** (authentifié avec un compte Acheteur)
-*   **Endpoint à appeler :** `POST /api/orders`
-*   **Vérification sous-jacente :**
-    1.  La commande est créée dans le schéma tenant de l'artiste vendeur.
-    2.  Initiez le paiement via `POST /api/payments/initiate`.
-    3.  PaymentProvider Sandbox simule le prélèvement et notifie le backend sur le webhook de notification (`POST /api/payments/callback`).
-    4.  Le callback met à jour le statut du paiement en `SUCCESSFUL` directement dans la table `payment` du schéma du tenant concerné, puis ajuste le solde du portefeuille dans `public.wallet`.
+### Étape 5 : Flux de Commande, Paiement Caisse Yowyob (YowYob Payment), Facturation et Wallet
+*   **Interfaces de test :** **Swagger YowPainter Backend** (`http://localhost:8090/swagger-ui/index.html`) et la caisse **YowYob Payment** (`checkoutUrl` renvoyée par le Kernel).
+*   **Flux Boutique (Acheteur `ROLE_BUYER`) :**
+    1.  Créez la commande dans le tenant de l'artiste via `POST /api/shop/v1/public/{artistSlug}/orders` (`productId`, `quantity`, `shippingAddress`).
+    2.  Initiez la session de paiement via `POST /api/shop/orders/{orderId}/checkout` (sans numéro Mobile Money requis : le backend appelle `POST /api/payments/checkout-sessions` côté Kernel avec sa clé d'API seule — `X-Client-Id`, `X-Api-Key`, `X-Tenant-Id` — en passant `merchantOrganizationId`, les `items`, `currency: "XAF"` et la `reference` idempotente, et retourne `{ sessionId, checkoutSessionId, checkoutUrl, redirectUrl, paymentId, referenceId, reference, status, expiresAt }`).
+    3.  Ouvrez `checkoutUrl` (`https://kernel-core-dev.yowyob.com/pay/checkout/{sessionId}`), connectez-vous en SSO dans le même tenant si besoin, choisissez un portefeuille (rechargeable par Mobile Money dans YowYob Payment si nécessaire) et validez avec le code reçu.
+    4.  Interrogez `GET /api/payment/status/{orderId}` (ou `GET /api/payment/sessions/{sessionId}/status`) : le backend relit `GET /api/payments/checkout-sessions/{sessionId}` côté Kernel, vérifie **les 5 critères** (`status == PAID`, `amount`, `currency`, `reference`, `merchantOrganizationId`), passe la commande en `PAID`, génère la facture (`GET /api/invoices/my-purchases` et `GET /api/invoices/{invoiceNumber}/pdf`), crédite le wallet miroir artiste (montant net après commission) dans `public.wallet` et ancre la transaction sur la blockchain après commit.
+    5.  *(Test de sécurité webhook)* `POST /api/payment/webhook` (et `/api/payment/callback`) est public, mais **ne valide jamais** un paiement sans relecture préalable via `GET /api/payments/checkout-sessions/{sessionId}`. Si la session est encore `OPEN`, un webhook forgé `"PAID"` est ignoré et le paiement reste `PENDING`.
+*   **Flux Portefeuille, Retrait & Abonnement (Artiste `ROLE_ARTIST`) :**
+    1.  Consultez `GET /api/wallet/summary`, `GET /api/wallet/transactions` et `GET /api/payment/received`.
+    2.  Vérifiez la disponibilité des décaissements Kernel via `GET /api/wallet/withdrawals/availability`, puis testez `POST /api/wallet/withdraw/challenge` et `POST /api/wallet/withdraw` (retrait Mobile Money).
+    3.  Testez l'upgrade de forfait via `POST /api/subscription/upgrade/checkout?plan=PRO`, ouvrez `checkoutUrl` sur YowYob Payment, puis vérifiez le `referenceId` retourné sur `GET /api/payment/status/{referenceId}`.
+*   **Flux Supervision (Admin `ROLE_ADMIN`) :**
+    *   Consultez `GET /api/admin/payments`, `GET /api/admin/payments/wallets` et forcez une resynchronisation via `POST /api/admin/payments/{referenceId}/refresh`.
 
 ---
 

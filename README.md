@@ -11,7 +11,7 @@ Le projet a été récemment modernisé vers les standards les plus récents :
 *   **Base de Données** : PostgreSQL 18.0
 *   **Multi-Tenancy** : Isolation par schéma (Schema-per-tenant) via Hibernate 6
 *   **Sécurité** : Spring Security 7.0 avec Authentification JWT (Stateless)
-*   **Paiements** : Encaissement **délégué au Kernel Core** (module billing) — MyCoolPay (Mobile Money) et Stripe (carte). Le backend n'intègre aucun PSP en direct.
+*   **Paiements** : Encaissement **délégué à la Caisse Yowyob (YowYob Payment)** via les Checkout Sessions du Kernel Core (`/api/payments/checkout-sessions`, règlement par portefeuille en SSO). Le backend n'intègre aucun PSP en direct.
 *   **Migrations** : Liquibase (gestion automatique des schémas public et artistes)
 *   **Documentation** : OpenAPI 3 / Swagger UI (SpringDoc v3)
 *   **E-mails** : Spring Boot Mail (pour la récupération de mot de passe)
@@ -92,17 +92,17 @@ com.yowpainter.modules.<nom-du-module>/
 *   **Multi-Tenant Provisioning** : Chaque nouvel artiste reçoit automatiquement son propre schéma de base de données isolé.
 *   **Réinitialisation de mot de passe** : Système complet par jeton UUID envoyé par e-mail sécurisé.
 
-### 💰 Système de Paiement (délégué au Kernel Core)
+### 💰 Système de Paiement (Caisse Yowyob — YowYob Payment)
 
-Le backend **n'intègre plus aucun fournisseur de paiement en direct**. L'encaissement est confié au module *billing* du Kernel Core, qui pilote les PSP (MyCoolPay pour le Mobile Money, Stripe pour la carte).
+Le backend **n'intègre aucun fournisseur de paiement en direct**. L'encaissement passe par les **Checkout Sessions** du Kernel Core (`POST /api/payments/checkout-sessions`, voir [billing.md](billing.md) et [billing_front.md](billing_front.md)) : l'acheteur règle avec son portefeuille sur **YowYob Payment** (`/pay/checkout/{id}`), et les fonds sont transférés vers le portefeuille de l'organisation vendeuse.
 
-*   **Initiation** : `POST /api/payments/orders` sur le kernel, avec une **clé d'idempotence** dérivée de la référence métier — relancer un checkout ne crée jamais un second encaissement.
-*   **Boutique (Shop)** : Paiement des commandes d'articles d'art.
-*   **Événements** : Réservation et paiement de billets pour des vernissages ou expositions.
-*   **Abonnements** : Paiement des forfaits artistes.
-*   **Callbacks** : `POST /api/payment/callback` reçoit les notifications du kernel. ⚠️ Cet endpoint est **public et son contenu n'est jamais cru sur parole** : statut et montant sont systématiquement reconfirmés auprès du kernel (`POST /api/payments/orders/{id}/refresh`) avant tout effet de bord. Un callback forgé est sans effet.
-*   **Rattrapage** : un scheduler rafraîchit les paiements restés `PENDING` (callback perdu).
-*   **Retraits (payout)** : indisponibles — le kernel n'expose pas encore d'endpoint de décaissement.
+*   **Initiation** : `POST /api/payments/checkout-sessions` (authentification serveur-à-serveur par clé d'API), avec `merchantOrganizationId`, `items`, `currency: "XAF"` et une **référence idempotente** (automatiquement renouvelée si une session précédente a expiré ou été annulée).
+*   **Boutique (Shop)** : Paiement des commandes d'articles d'art (`POST /api/shop/orders/{id}/checkout`).
+*   **Événements** : Réservation et paiement de billets (`POST /api/events/reservations/{id}/checkout`).
+*   **Abonnements** : Paiement des forfaits artistes (`POST /api/subscription/upgrade/checkout`).
+*   **Webhooks & vérification** : `POST /api/payment/webhook` (et `/api/payment/callback` rétrocompatible) reçoit les notifications du kernel (`checkout.session.paid`, `checkout.session.cancelled`). ⚠️ Ces endpoints sont **publics et non signés** : le backend relit systématiquement `GET /api/payments/checkout-sessions/{id}` et vérifie `status == PAID`, `amount`, `currency`, `reference` et `merchantOrganizationId` avant toute livraison.
+*   **Rattrapage** : un scheduler (`PaymentPollingService`) relit périodiquement les sessions restées `PENDING`.
+*   **Retraits (payout)** : délégués au module wallet/withdrawals du Kernel (`/api/payments/withdrawals/availability`, challenge OTP + retrait Mobile Money).
 
 ### 🎨 Gestion Artistique
 *   **Artwork** : Gestion des collections et des images d'œuvres.
@@ -147,18 +147,18 @@ jwt:
 
 ksm:
   kernel:
-    base-url: https://kernel-core.yowyob.com/kernel-api
+    base-url: https://kernel-core-dev.yowyob.com
     client-id: votre_client_id
     api-key: votre_api_key
     tenant-id: votre_tenant_id
 
 app:
   frontend-url: http://localhost:3000
-  # URL publique du backend : le kernel l'utilise pour notifier les paiements.
+  # URL publique HTTPS du backend : active webhookUrl (/api/payment/webhook) en prod.
   backend-url: http://localhost:8090
   payment:
-    provider: MYCOOLPAY   # MYCOOLPAY (Mobile Money) | STRIPE (carte)
-    method: MOBILE_MONEY  # MOBILE_MONEY | CARD
+    # Optionnel : organisation plateforme encaissant les abonnements PRO / ELITE
+    platform-organization-id: ${KSM_KERNEL_PLATFORM_ORGANIZATION_ID:}
 ```
 
 > Aucun identifiant PSP n'est configuré ici : les secrets des fournisseurs de paiement vivent **dans le kernel**, jamais dans YowPainter.

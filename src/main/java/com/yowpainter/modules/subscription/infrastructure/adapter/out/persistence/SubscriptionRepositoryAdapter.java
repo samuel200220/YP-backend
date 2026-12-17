@@ -22,4 +22,9 @@ public class SubscriptionRepositoryAdapter implements SubscriptionRepositoryPort
     public java.util.Optional<Subscription> findByArtistId(UUID artistId) {
         return jpaRepository.findByArtistId(artistId);
     }
+
+    @Override
+    public java.util.Optional<Subscription> findByPendingReferenceId(UUID pendingReferenceId) {
+        return jpaRepository.findByPendingReferenceId(pendingReferenceId);
+    }
 }

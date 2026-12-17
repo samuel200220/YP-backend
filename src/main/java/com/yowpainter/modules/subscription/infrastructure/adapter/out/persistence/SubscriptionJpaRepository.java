@@ -7,4 +7,5 @@ import java.util.UUID;
 public interface SubscriptionJpaRepository extends JpaRepository<Subscription, java.util.UUID> {
 
     java.util.Optional<Subscription> findByArtistId(UUID artistId);
+    java.util.Optional<Subscription> findByPendingReferenceId(UUID pendingReferenceId);
 }

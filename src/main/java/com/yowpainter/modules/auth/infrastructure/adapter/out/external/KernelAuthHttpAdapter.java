@@ -3,6 +3,7 @@ package com.yowpainter.modules.auth.infrastructure.adapter.out.external;
 import com.yowpainter.config.KernelProperties;
 import com.yowpainter.modules.auth.application.port.out.KernelAuthPort;
 import com.yowpainter.shared.kernel.KernelHttpClient;
+import com.yowpainter.shared.kernel.KernelUsernameUtils;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
@@ -110,12 +111,9 @@ public class KernelAuthHttpAdapter implements KernelAuthPort {
     @Override
     public KernelLoginResult signUp(SignUpCommand command) {
         Map<String, Object> body = new HashMap<>();
-        if (kernelProperties.tenantId() != null && !kernelProperties.tenantId().isBlank()) {
-            body.put("tenantId", kernelProperties.tenantId());
-        }
         body.put("firstName", command.firstName());
         body.put("lastName", command.lastName());
-        body.put("username", command.email());
+        body.put("username", KernelUsernameUtils.fromEmail(command.email()));
         body.put("email", command.email());
         body.put("password", command.password());
         body.put("accountType", command.accountType());
@@ -131,19 +129,28 @@ public class KernelAuthHttpAdapter implements KernelAuthPort {
     @Override
     public KernelLoginResult signUpWithContext(ContextualSignUpCommand command) {
         Map<String, Object> body = new HashMap<>();
-        if (kernelProperties.tenantId() != null && !kernelProperties.tenantId().isBlank()) {
-            body.put("tenantId", kernelProperties.tenantId());
+        boolean hasSelectionToken = command.selectionToken() != null && !command.selectionToken().isBlank();
+        if (hasSelectionToken) {
+            body.put("signUpSelectionToken", command.selectionToken());
+            if (command.contextId() != null && !command.contextId().isBlank()) {
+                body.put("contextId", command.contextId());
+            }
         }
-        body.put("signUpSelectionToken", command.selectionToken());
-        body.put("contextId", command.contextId());
+
         body.put("firstName", command.firstName());
         body.put("lastName", command.lastName());
-        body.put("username", command.email());
+        body.put("username", KernelUsernameUtils.fromEmail(command.email()));
         body.put("email", command.email());
         body.put("password", command.password());
-        body.put("accountType", command.accountType());
-        body.put("businessType", command.businessType());
-        body.put("onboardingData", command.onboardingData());
+        if (command.accountType() != null && !command.accountType().isBlank()) {
+            body.put("accountType", command.accountType());
+        }
+        if (command.businessType() != null && !command.businessType().isBlank()) {
+            body.put("businessType", command.businessType());
+        }
+        if (command.onboardingData() != null && !command.onboardingData().isEmpty()) {
+            body.put("onboardingData", command.onboardingData());
+        }
 
         KernelLoginResponse response = kernelHttpClient.post(
                 "/api/auth/sign-up",

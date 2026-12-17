@@ -47,4 +47,10 @@ public class WalletTransaction {
     @Column(name = "blockchain_tx_hash")
     private String blockchainTxHash;
 
+    @Column(name = "kernel_transaction_id")
+    private UUID kernelTransactionId;
+
+    @Column(name = "status")
+    private String status;
+
 }

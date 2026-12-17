@@ -97,26 +97,28 @@ public class KernelBuyerRegistrationService {
             RegisterRequest request,
             Map<String, Object> onboardingData
     ) {
-        if (discovery.contexts() != null && !discovery.contexts().isEmpty()) {
+        if (discovery != null && discovery.contexts() != null && !discovery.contexts().isEmpty()) {
             KernelAuthPort.SignUpContext context = resolveSignUpContext(discovery, organizationCode);
-            return kernelAuthPort.signUpWithContext(
-                    new KernelAuthPort.ContextualSignUpCommand(
-                            discovery.selectionToken(),
-                            context.contextId(),
-                            request.getFirstName(),
-                            request.getLastName(),
-                            request.getEmail(),
-                            request.getPassword(),
-                            "PROSPECT",
-                            null,
-                            onboardingData
-                    )
-            );
+            if (context != null && context.contextId() != null) {
+                return kernelAuthPort.signUpWithContext(
+                        new KernelAuthPort.ContextualSignUpCommand(
+                                discovery.selectionToken(),
+                                context.contextId(),
+                                request.getFirstName(),
+                                request.getLastName(),
+                                request.getEmail(),
+                                request.getPassword(),
+                                "PROSPECT",
+                                null,
+                                onboardingData
+                        )
+                );
+            }
         }
 
         return kernelAuthPort.signUpWithContext(
                 new KernelAuthPort.ContextualSignUpCommand(
-                        discovery.selectionToken(),
+                        null,
                         null,
                         request.getFirstName(),
                         request.getLastName(),

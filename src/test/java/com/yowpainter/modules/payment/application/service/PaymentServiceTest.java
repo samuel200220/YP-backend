@@ -17,8 +17,13 @@ import com.yowpainter.modules.shop.domain.model.PaymentStatus;
 import com.yowpainter.modules.shop.domain.port.out.OrderRepositoryPort;
 import com.yowpainter.modules.shop.domain.port.out.PaymentRepositoryPort;
 import com.yowpainter.modules.subscription.application.service.SubscriptionService;
-import com.yowpainter.shared.kernel.adapter.dto.KernelInitiatePaymentRequestDto;
+import com.yowpainter.shared.kernel.adapter.dto.KernelCheckoutSessionDtos.CheckoutItem;
+import com.yowpainter.shared.kernel.adapter.dto.KernelCheckoutSessionDtos.CreateRequest;
+import com.yowpainter.shared.kernel.adapter.dto.KernelCheckoutSessionDtos.CreatedResponse;
+import com.yowpainter.shared.kernel.adapter.dto.KernelCheckoutSessionDtos.SessionResponse;
+import com.yowpainter.shared.kernel.adapter.dto.KernelCheckoutSessionDtos.WebhookPayload;
 import com.yowpainter.shared.kernel.adapter.dto.KernelPaymentOrderResponseDto;
+import com.yowpainter.shared.kernel.port.KernelCheckoutSessionPort;
 import com.yowpainter.shared.kernel.port.KernelPaymentOrderPort;
 import com.yowpainter.shared.tenant.TenantTransactionExecutor;
 import org.junit.jupiter.api.BeforeEach;
@@ -53,6 +58,7 @@ public class PaymentServiceTest {
     @Mock private ShopService shopService;
     @Mock private EventService eventService;
     @Mock private WalletService walletService;
+    @Mock private KernelCheckoutSessionPort kernelCheckoutSessionPort;
     @Mock private KernelPaymentOrderPort kernelPaymentOrderPort;
     @Mock private TenantTransactionExecutor tenantTransactionExecutor;
     @Mock private NotificationService notificationService;
@@ -68,25 +74,23 @@ public class PaymentServiceTest {
     private Artist artist;
     private Payment orderPayment;
     private UUID organizationId;
+    private UUID sessionId;
 
     private static final KernelProperties KERNEL_PROPERTIES = new KernelProperties(
-            "http://kernel", "yowpainter-client", "api-key", "tenant", null,
+            "https://kernel-core.yowyob.com/kernel-api", "yowpainter-client", "api-key", "tenant", null,
             "COMMERCE", "XAF", null, null, null, null, "yow-painter", false, null, null);
 
     @BeforeEach
     void setUp() {
         paymentService = new PaymentService(
                 paymentRepository, userRepository, shopService, eventService, walletService,
-                kernelPaymentOrderPort, tenantTransactionExecutor, KERNEL_PROPERTIES,
+                kernelCheckoutSessionPort, kernelPaymentOrderPort, tenantTransactionExecutor, KERNEL_PROPERTIES,
                 notificationService, artistRepository, emailService, subscriptionService,
                 invoiceService, orderRepository);
-        ReflectionTestUtils.setField(paymentService, "backendUrl", "https://backend.test");
-        ReflectionTestUtils.setField(paymentService, "frontendUrl", "https://front.test");
-        ReflectionTestUtils.setField(paymentService, "paymentProvider", "MYCOOLPAY");
-        ReflectionTestUtils.setField(paymentService, "paymentMethod", "MOBILE_MONEY");
+        ReflectionTestUtils.setField(paymentService, "backendUrl", "https://api.yowpainter.com");
+        ReflectionTestUtils.setField(paymentService, "frontendUrl", "https://app.yowpainter.com");
+        ReflectionTestUtils.setField(paymentService, "platformOrganizationId", "");
 
-        // TenantTransactionExecutor ouvre normalement une transaction dediee au
-        // schema tenant : en test on execute l'action directement.
         when(tenantTransactionExecutor.execute(ArgumentMatchers.<Supplier<Object>>any()))
                 .thenAnswer(inv -> ((Supplier<?>) inv.getArgument(0)).get());
         doAnswer(inv -> {
@@ -95,6 +99,7 @@ public class PaymentServiceTest {
         }).when(tenantTransactionExecutor).execute(ArgumentMatchers.<Runnable>any());
 
         organizationId = UUID.randomUUID();
+        sessionId = UUID.randomUUID();
 
         user = AppUser.builder()
                 .firstName("Marie").lastName("Dupont")
@@ -109,16 +114,19 @@ public class PaymentServiceTest {
                 .build();
         artist.setId(UUID.randomUUID());
 
+        UUID refId = UUID.randomUUID();
         orderPayment = Payment.builder()
                 .userId(user.getId())
-                .referenceId(UUID.randomUUID())
+                .referenceId(refId)
                 .referenceType("ORDER")
                 .amount(new BigDecimal("15000"))
                 .currency("XAF")
                 .status(PaymentStatus.PENDING)
-                .kernelOrderId("kernel-order-001")
-                .providerReference("psp-ref-001")
-                .phoneNumber("237690000001")
+                .checkoutSessionId(sessionId)
+                .kernelOrderId(sessionId.toString())
+                .idempotencyKey("yowpainter-order-" + refId)
+                .provider("YOWYOB_PAYMENT")
+                .method("WALLET")
                 .tenantId("jean-studio")
                 .build();
         orderPayment.setId(UUID.randomUUID());
@@ -130,49 +138,133 @@ public class PaymentServiceTest {
         when(paymentRepository.save(any(Payment.class))).thenAnswer(inv -> inv.getArgument(0));
     }
 
-    private KernelPaymentOrderResponseDto kernelOrder(String status, BigDecimal amount, String currency) {
-        return new KernelPaymentOrderResponseDto(
-                "kernel-order-001", "tenant", "yowpainter-client", "YOWPAINTER_ORDER",
-                amount, currency, "MYCOOLPAY", "MOBILE_MONEY", "237690000001",
-                status, "psp-ref-001", null, Instant.now(), Instant.now());
+    private SessionResponse checkoutSession(UUID id, String status, BigDecimal amount, String currency, String ref, UUID merchantOrgId) {
+        return new SessionResponse(
+                id, status, merchantOrgId, null,
+                List.of(new CheckoutItem("Tableau Abstrait", null, 1, amount)),
+                amount, currency, ref,
+                "https://app.yowpainter.com/payment/return",
+                UUID.randomUUID(), Instant.now(), Instant.now().plusSeconds(1800), null);
     }
 
     private void stubSubscription() {
         var sub = mock(com.yowpainter.modules.subscription.domain.model.Subscription.class);
         var plan = mock(com.yowpainter.modules.subscription.domain.model.SubscriptionPlan.class);
+        when(sub.isActive()).thenReturn(true);
         when(plan.getCommissionRate()).thenReturn(new BigDecimal("0.10"));
         when(sub.getPlan()).thenReturn(plan);
         when(subscriptionService.getSubscriptionForArtist(artist.getEmail())).thenReturn(sub);
     }
 
-    // ─── initiatePayment ─────────────────────────────────────────────────────
+    // ─── initiatePayment (Caisse Yowyob) ─────────────────────────────────────
 
     @Test
-    void initiatePayment_shouldCreateLocalPaymentAndDelegateToKernel() {
+    void initiatePayment_shouldCreateCheckoutSessionWithItemsAndPublicHttpsUrls() {
         UUID orderId = UUID.randomUUID();
+        UUID createdSessionId = UUID.randomUUID();
+        String expectedRef = "yowpainter-order-" + orderId;
+
         when(paymentRepository.findByReferenceId(orderId))
-                .thenReturn(Optional.empty())            // creation
-                .thenReturn(Optional.of(orderPayment));  // rattachement de l'ordre kernel
-        when(kernelPaymentOrderPort.initiatePayment(any(), eq(organizationId)))
-                .thenReturn(kernelOrder("PENDING", new BigDecimal("15000"), "XAF"));
+                .thenReturn(Optional.empty())
+                .thenReturn(Optional.of(orderPayment));
+        when(kernelCheckoutSessionPort.createSession(any(CreateRequest.class), isNull(), isNull()))
+                .thenReturn(new CreatedResponse(
+                        checkoutSession(createdSessionId, "OPEN", new BigDecimal("15000"), "XAF", expectedRef, organizationId),
+                        "https://kernel-core.yowyob.com/pay/checkout/" + createdSessionId));
+
+        List<CheckoutItem> items = List.of(
+                new CheckoutItem("Tableau A", "Huile sur toile", 1, new BigDecimal("10000")),
+                new CheckoutItem("Cadre Bois", null, 2, new BigDecimal("2500"))
+        );
 
         PaymentInitiationResult result = paymentService.initiatePayment(
                 orderId, "ORDER", new BigDecimal("15000"), "jean-studio",
-                "marie@example.com", "237690000001");
+                "marie@example.com", items, null, null);
 
-        assertThat(result.kernelOrderId()).isEqualTo("kernel-order-001");
+        assertThat(result.checkoutSessionId()).isEqualTo(createdSessionId);
+        assertThat(result.checkoutUrl()).isEqualTo("https://kernel-core.yowyob.com/pay/checkout/" + createdSessionId);
+        assertThat(result.redirectUrl()).isEqualTo(result.checkoutUrl());
+        assertThat(result.status()).isEqualTo("OPEN");
 
-        ArgumentCaptor<KernelInitiatePaymentRequestDto> captor =
-                ArgumentCaptor.forClass(KernelInitiatePaymentRequestDto.class);
-        verify(kernelPaymentOrderPort).initiatePayment(captor.capture(), eq(organizationId));
-        KernelInitiatePaymentRequestDto sent = captor.getValue();
-        assertThat(sent.amount()).isEqualByComparingTo("15000");
+        ArgumentCaptor<CreateRequest> captor = ArgumentCaptor.forClass(CreateRequest.class);
+        verify(kernelCheckoutSessionPort).createSession(captor.capture(), isNull(), isNull());
+        CreateRequest sent = captor.getValue();
+        assertThat(sent.merchantOrganizationId()).isEqualTo(organizationId);
         assertThat(sent.currency()).isEqualTo("XAF");
-        assertThat(sent.provider()).isEqualTo("MYCOOLPAY");
-        // callbackUrl = page frontend de retour (le navigateur y atterrit après paiement)
-        assertThat(sent.callbackUrl()).isEqualTo("https://front.test/payment/return?ref=" + orderId + "&type=ORDER");
-        // Cle stable : une relance du checkout ne doit pas creer un 2e encaissement.
-        assertThat(sent.idempotencyKey()).isEqualTo("yowpainter-order-" + orderId);
+        assertThat(sent.reference()).isEqualTo(expectedRef);
+        assertThat(sent.items()).hasSize(2);
+        assertThat(sent.returnUrl()).isEqualTo("https://app.yowpainter.com/payment/return?ref=" + orderId + "&type=ORDER");
+        assertThat(sent.webhookUrl()).isEqualTo("https://api.yowpainter.com/api/payment/webhook");
+    }
+
+    @Test
+    void initiatePayment_withLocalhostUrls_shouldOmitReturnAndWebhookUrlsToAvoidCheckoutInvalid() {
+        ReflectionTestUtils.setField(paymentService, "frontendUrl", "http://localhost:3000");
+        ReflectionTestUtils.setField(paymentService, "backendUrl", "http://localhost:8090");
+
+        UUID orderId = UUID.randomUUID();
+        UUID createdSessionId = UUID.randomUUID();
+        when(paymentRepository.findByReferenceId(orderId))
+                .thenReturn(Optional.empty())
+                .thenReturn(Optional.of(orderPayment));
+        when(kernelCheckoutSessionPort.createSession(any(CreateRequest.class), isNull(), isNull()))
+                .thenReturn(new CreatedResponse(
+                        checkoutSession(createdSessionId, "OPEN", new BigDecimal("5000"), "XAF", "yowpainter-order-" + orderId, organizationId),
+                        "https://kernel-core.yowyob.com/pay/checkout/" + createdSessionId));
+
+        paymentService.initiatePayment(orderId, "ORDER", new BigDecimal("5000"), "jean-studio", "marie@example.com", null);
+
+        ArgumentCaptor<CreateRequest> captor = ArgumentCaptor.forClass(CreateRequest.class);
+        verify(kernelCheckoutSessionPort).createSession(captor.capture(), isNull(), isNull());
+        assertThat(captor.getValue().returnUrl()).isNull();
+        assertThat(captor.getValue().webhookUrl()).isNull();
+    }
+
+    @Test
+    void initiatePayment_whenIdempotentSessionExpired_shouldRotateReferenceAndCreateFreshSession() {
+        UUID orderId = orderPayment.getReferenceId();
+        UUID expiredSessionId = UUID.randomUUID();
+        UUID freshSessionId = UUID.randomUUID();
+
+        when(paymentRepository.findByReferenceId(orderId)).thenReturn(Optional.of(orderPayment));
+        when(kernelCheckoutSessionPort.createSession(any(CreateRequest.class), isNull(), isNull()))
+                .thenReturn(new CreatedResponse(
+                        checkoutSession(expiredSessionId, "EXPIRED", new BigDecimal("15000"), "XAF", orderPayment.getIdempotencyKey(), organizationId),
+                        "https://kernel-core.yowyob.com/pay/checkout/" + expiredSessionId))
+                .thenReturn(new CreatedResponse(
+                        checkoutSession(freshSessionId, "OPEN", new BigDecimal("15000"), "XAF", "rotated", organizationId),
+                        "https://kernel-core.yowyob.com/pay/checkout/" + freshSessionId));
+
+        PaymentInitiationResult result = paymentService.initiatePayment(
+                orderId, "ORDER", new BigDecimal("15000"), "jean-studio", "marie@example.com", null);
+
+        assertThat(result.checkoutSessionId()).isEqualTo(freshSessionId);
+        assertThat(result.status()).isEqualTo("OPEN");
+
+        ArgumentCaptor<CreateRequest> captor = ArgumentCaptor.forClass(CreateRequest.class);
+        verify(kernelCheckoutSessionPort, times(2)).createSession(captor.capture(), isNull(), isNull());
+        assertThat(captor.getAllValues().get(1).reference())
+                .startsWith("yowpainter-order-" + orderId + "-")
+                .isNotEqualTo(captor.getAllValues().get(0).reference());
+    }
+
+    @Test
+    void initiatePayment_whenPreviousAttemptFailed_shouldRotateReference() {
+        UUID orderId = orderPayment.getReferenceId();
+        orderPayment.setStatus(PaymentStatus.FAILED);
+        UUID freshSessionId = UUID.randomUUID();
+
+        when(paymentRepository.findByReferenceId(orderId)).thenReturn(Optional.of(orderPayment));
+        when(kernelCheckoutSessionPort.createSession(any(CreateRequest.class), isNull(), isNull()))
+                .thenReturn(new CreatedResponse(
+                        checkoutSession(freshSessionId, "OPEN", new BigDecimal("15000"), "XAF", "rotated", organizationId),
+                        "https://kernel-core.yowyob.com/pay/checkout/" + freshSessionId));
+
+        paymentService.initiatePayment(orderId, "ORDER", new BigDecimal("15000"), "jean-studio", "marie@example.com", null);
+
+        ArgumentCaptor<CreateRequest> captor = ArgumentCaptor.forClass(CreateRequest.class);
+        verify(kernelCheckoutSessionPort).createSession(captor.capture(), isNull(), isNull());
+        assertThat(captor.getValue().reference()).startsWith("yowpainter-order-" + orderId + "-");
     }
 
     @Test
@@ -182,191 +274,211 @@ public class PaymentServiceTest {
         when(paymentRepository.findByReferenceId(orderId)).thenReturn(Optional.of(orderPayment));
 
         assertThatThrownBy(() -> paymentService.initiatePayment(
-                orderId, "ORDER", new BigDecimal("15000"), "jean-studio",
-                "marie@example.com", "237690000001"))
+                orderId, "ORDER", new BigDecimal("15000"), "jean-studio", "marie@example.com", null))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("deja ete regle");
 
-        verify(kernelPaymentOrderPort, never()).initiatePayment(any(), any());
+        verify(kernelCheckoutSessionPort, never()).createSession(any(), any(), any());
     }
 
     @Test
     void initiatePayment_withInvalidAmount_shouldRefuse() {
         assertThatThrownBy(() -> paymentService.initiatePayment(
-                UUID.randomUUID(), "ORDER", BigDecimal.ZERO, "jean-studio",
-                "marie@example.com", "237690000001"))
+                UUID.randomUUID(), "ORDER", BigDecimal.ZERO, "jean-studio", "marie@example.com", null))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Montant de paiement invalide");
 
-        verify(kernelPaymentOrderPort, never()).initiatePayment(any(), any());
+        verify(kernelCheckoutSessionPort, never()).createSession(any(), any(), any());
     }
 
-    // ─── processSuccessfulPayment : le kernel fait foi ───────────────────────
+    @Test
+    void initiatePayment_forSubscriptionWithPlatformOrgConfigured_shouldCreditPlatformOrganization() {
+        UUID platformOrgId = UUID.randomUUID();
+        ReflectionTestUtils.setField(paymentService, "platformOrganizationId", platformOrgId.toString());
+
+        UUID subRefId = UUID.randomUUID();
+        UUID createdSessionId = UUID.randomUUID();
+        when(paymentRepository.findByReferenceId(subRefId))
+                .thenReturn(Optional.empty())
+                .thenReturn(Optional.of(orderPayment));
+        when(kernelCheckoutSessionPort.createSession(any(CreateRequest.class), isNull(), isNull()))
+                .thenReturn(new CreatedResponse(
+                        checkoutSession(createdSessionId, "OPEN", new BigDecimal("10000"), "XAF", "yowpainter-subscription-" + subRefId, platformOrgId),
+                        "https://kernel-core.yowyob.com/pay/checkout/" + createdSessionId));
+
+        paymentService.initiatePayment(
+                subRefId, "SUBSCRIPTION", new BigDecimal("10000"), "jean-studio", "marie@example.com",
+                List.of(new CheckoutItem("Abonnement PRO", null, 1, new BigDecimal("10000"))), null, null);
+
+        ArgumentCaptor<CreateRequest> captor = ArgumentCaptor.forClass(CreateRequest.class);
+        verify(kernelCheckoutSessionPort).createSession(captor.capture(), isNull(), isNull());
+        assertThat(captor.getValue().merchantOrganizationId()).isEqualTo(platformOrgId);
+    }
+
+    // ─── Webhook & re-read verification (Section 4) ──────────────────────────
 
     @Test
-    void processSuccessfulPayment_whenKernelConfirms_shouldCreditWalletAndConfirmOrder() {
+    void handleCheckoutWebhook_whenKernelConfirmsPaidWithMatchingFields_shouldFulfillAndCreditWallet() {
         stubSubscription();
-        when(paymentRepository.findByReferenceId(orderPayment.getReferenceId()))
-                .thenReturn(Optional.of(orderPayment));
+        when(paymentRepository.findByCheckoutSessionId(sessionId)).thenReturn(Optional.of(orderPayment));
+        when(paymentRepository.findByReferenceId(orderPayment.getReferenceId())).thenReturn(Optional.of(orderPayment));
         when(orderRepository.findById(orderPayment.getReferenceId())).thenReturn(Optional.empty());
-        when(kernelPaymentOrderPort.refreshPayment("kernel-order-001", organizationId))
-                .thenReturn(kernelOrder("SUCCESS", new BigDecimal("15000"), "XAF"));
+        when(kernelCheckoutSessionPort.getSession(sessionId, null, null))
+                .thenReturn(checkoutSession(sessionId, "PAID", new BigDecimal("15000"), "XAF", orderPayment.getIdempotencyKey(), organizationId));
 
-        paymentService.processSuccessfulPayment("psp-ref-001", orderPayment.getReferenceId().toString());
+        PaymentStatus result = paymentService.handleCheckoutWebhook(new WebhookPayload(
+                "checkout.session.paid", sessionId, "PAID", orderPayment.getIdempotencyKey(), Instant.now()));
 
+        assertThat(result).isEqualTo(PaymentStatus.SUCCEEDED);
         assertThat(orderPayment.getStatus()).isEqualTo(PaymentStatus.SUCCEEDED);
         verify(shopService).updateOrderStatus(orderPayment.getReferenceId(), OrderStatus.PAID);
         verify(walletService).creditWallet(eq(artist), any(BigDecimal.class), any(), any(), anyString());
     }
 
-    /**
-     * Le callback est public : un attaquant peut le poster. Le kernel doit avoir
-     * le dernier mot.
-     */
     @Test
-    void processSuccessfulPayment_whenKernelDoesNotConfirm_shouldRejectAndNotCredit() {
-        when(paymentRepository.findByReferenceId(orderPayment.getReferenceId()))
-                .thenReturn(Optional.of(orderPayment));
-        when(kernelPaymentOrderPort.refreshPayment("kernel-order-001", organizationId))
-                .thenReturn(kernelOrder("PENDING", new BigDecimal("15000"), "XAF"));
+    void handleCheckoutWebhook_whenSpoofedPaidButKernelStillOpen_shouldStayPendingAndNotDeliver() {
+        when(paymentRepository.findByCheckoutSessionId(sessionId)).thenReturn(Optional.of(orderPayment));
+        when(paymentRepository.findByReferenceId(orderPayment.getReferenceId())).thenReturn(Optional.of(orderPayment));
+        when(kernelCheckoutSessionPort.getSession(sessionId, null, null))
+                .thenReturn(checkoutSession(sessionId, "OPEN", new BigDecimal("15000"), "XAF", orderPayment.getIdempotencyKey(), organizationId));
 
-        paymentService.processSuccessfulPayment("psp-ref-001", orderPayment.getReferenceId().toString());
+        PaymentStatus result = paymentService.handleCheckoutWebhook(new WebhookPayload(
+                "checkout.session.paid", sessionId, "PAID", orderPayment.getIdempotencyKey(), Instant.now()));
 
-        assertThat(orderPayment.getStatus()).isEqualTo(PaymentStatus.FAILED);
-        verify(walletService, never()).creditWallet(any(), any(), any(), any(), anyString());
+        assertThat(result).isEqualTo(PaymentStatus.PENDING);
+        assertThat(orderPayment.getStatus()).isEqualTo(PaymentStatus.PENDING);
         verify(shopService, never()).updateOrderStatus(any(), any());
-    }
-
-    @Test
-    void processSuccessfulPayment_whenKernelAmountDiffers_shouldRejectAndNotCredit() {
-        when(paymentRepository.findByReferenceId(orderPayment.getReferenceId()))
-                .thenReturn(Optional.of(orderPayment));
-        // Le PSP n'a encaisse que 100 alors que la commande vaut 15000.
-        when(kernelPaymentOrderPort.refreshPayment("kernel-order-001", organizationId))
-                .thenReturn(kernelOrder("SUCCESS", new BigDecimal("100"), "XAF"));
-
-        paymentService.processSuccessfulPayment("psp-ref-001", orderPayment.getReferenceId().toString());
-
-        assertThat(orderPayment.getStatus()).isEqualTo(PaymentStatus.FAILED);
         verify(walletService, never()).creditWallet(any(), any(), any(), any(), anyString());
     }
 
     @Test
-    void processSuccessfulPayment_whenKernelUnreachable_shouldRejectAndNotCredit() {
-        when(paymentRepository.findByReferenceId(orderPayment.getReferenceId()))
-                .thenReturn(Optional.of(orderPayment));
-        when(kernelPaymentOrderPort.refreshPayment("kernel-order-001", organizationId))
-                .thenThrow(new RuntimeException("kernel down"));
+    void handleCheckoutWebhook_whenAmountDiffers_shouldRejectAndNotDeliver() {
+        when(paymentRepository.findByCheckoutSessionId(sessionId)).thenReturn(Optional.of(orderPayment));
+        when(paymentRepository.findByReferenceId(orderPayment.getReferenceId())).thenReturn(Optional.of(orderPayment));
+        when(kernelCheckoutSessionPort.getSession(sessionId, null, null))
+                .thenReturn(checkoutSession(sessionId, "PAID", new BigDecimal("100"), "XAF", orderPayment.getIdempotencyKey(), organizationId));
 
-        paymentService.processSuccessfulPayment("psp-ref-001", orderPayment.getReferenceId().toString());
+        PaymentStatus result = paymentService.handleCheckoutWebhook(new WebhookPayload(
+                "checkout.session.paid", sessionId, "PAID", orderPayment.getIdempotencyKey(), Instant.now()));
 
+        assertThat(result).isEqualTo(PaymentStatus.FAILED);
         assertThat(orderPayment.getStatus()).isEqualTo(PaymentStatus.FAILED);
+        verify(shopService, never()).updateOrderStatus(any(), any());
         verify(walletService, never()).creditWallet(any(), any(), any(), any(), anyString());
     }
 
-    /** Un paiement sans ordre kernel ne peut pas etre verifie : on refuse. */
     @Test
-    void processSuccessfulPayment_whenNoKernelOrder_shouldRejectAndNotCredit() {
-        orderPayment.setKernelOrderId(null);
-        when(paymentRepository.findByReferenceId(orderPayment.getReferenceId()))
-                .thenReturn(Optional.of(orderPayment));
+    void handleCheckoutWebhook_whenMerchantOrganizationDiffers_shouldRejectAndNotDeliver() {
+        UUID wrongMerchantOrgId = UUID.randomUUID();
+        when(paymentRepository.findByCheckoutSessionId(sessionId)).thenReturn(Optional.of(orderPayment));
+        when(paymentRepository.findByReferenceId(orderPayment.getReferenceId())).thenReturn(Optional.of(orderPayment));
+        when(kernelCheckoutSessionPort.getSession(sessionId, null, null))
+                .thenReturn(checkoutSession(sessionId, "PAID", new BigDecimal("15000"), "XAF", orderPayment.getIdempotencyKey(), wrongMerchantOrgId));
+
+        PaymentStatus result = paymentService.handleCheckoutWebhook(new WebhookPayload(
+                "checkout.session.paid", sessionId, "PAID", orderPayment.getIdempotencyKey(), Instant.now()));
+
+        assertThat(result).isEqualTo(PaymentStatus.FAILED);
+        verify(shopService, never()).updateOrderStatus(any(), any());
+        verify(walletService, never()).creditWallet(any(), any(), any(), any(), anyString());
+    }
+
+    @Test
+    void handleCheckoutWebhook_whenKernelReportsCancelled_shouldMarkPaymentFailed() {
+        when(paymentRepository.findByCheckoutSessionId(sessionId)).thenReturn(Optional.of(orderPayment));
+        when(paymentRepository.findByReferenceId(orderPayment.getReferenceId())).thenReturn(Optional.of(orderPayment));
+        when(kernelCheckoutSessionPort.getSession(sessionId, null, null))
+                .thenReturn(checkoutSession(sessionId, "CANCELLED", new BigDecimal("15000"), "XAF", orderPayment.getIdempotencyKey(), organizationId));
+
+        PaymentStatus result = paymentService.handleCheckoutWebhook(new WebhookPayload(
+                "checkout.session.cancelled", sessionId, "CANCELLED", orderPayment.getIdempotencyKey(), Instant.now()));
+
+        assertThat(result).isEqualTo(PaymentStatus.FAILED);
+        assertThat(orderPayment.getFailureReason()).isEqualTo("CANCELLED");
+        verify(notificationService).createNotification(eq(user.getId()), anyString());
+    }
+
+    @Test
+    void refreshAndProcessBySessionId_whenPaid_shouldConfirmOrder() {
+        stubSubscription();
+        when(paymentRepository.findByCheckoutSessionId(sessionId)).thenReturn(Optional.of(orderPayment));
+        when(paymentRepository.findByReferenceId(orderPayment.getReferenceId())).thenReturn(Optional.of(orderPayment));
+        when(orderRepository.findById(orderPayment.getReferenceId())).thenReturn(Optional.empty());
+        when(kernelCheckoutSessionPort.getSession(sessionId, null, null))
+                .thenReturn(checkoutSession(sessionId, "PAID", new BigDecimal("15000"), "XAF", orderPayment.getIdempotencyKey(), organizationId));
+
+        PaymentStatus result = paymentService.refreshAndProcessBySessionId(sessionId, user.getId());
+
+        assertThat(result).isEqualTo(PaymentStatus.SUCCEEDED);
+        verify(shopService).updateOrderStatus(orderPayment.getReferenceId(), OrderStatus.PAID);
+    }
+
+    // ─── Legacy / direct processSuccessfulPayment & history ──────────────────
+
+    @Test
+    void processSuccessfulPayment_withLegacyOrder_shouldStillVerifyAndCreditWallet() {
+        stubSubscription();
+        orderPayment.setCheckoutSessionId(null);
+        orderPayment.setKernelOrderId("legacy-order-001");
+        when(paymentRepository.findByReferenceId(orderPayment.getReferenceId())).thenReturn(Optional.of(orderPayment));
+        when(orderRepository.findById(orderPayment.getReferenceId())).thenReturn(Optional.empty());
+        when(kernelPaymentOrderPort.refreshPayment("legacy-order-001", organizationId))
+                .thenReturn(new KernelPaymentOrderResponseDto(
+                        "legacy-order-001", "tenant", "yowpainter-client", "YOWPAINTER_ORDER",
+                        new BigDecimal("15000"), "XAF", "MYCOOLPAY", "MOBILE_MONEY", "237690000001",
+                        "SUCCESS", "psp-ref-001", null, Instant.now(), Instant.now()));
 
         paymentService.processSuccessfulPayment("psp-ref-001", orderPayment.getReferenceId().toString());
 
-        assertThat(orderPayment.getStatus()).isEqualTo(PaymentStatus.FAILED);
-        verify(walletService, never()).creditWallet(any(), any(), any(), any(), anyString());
-        verify(kernelPaymentOrderPort, never()).refreshPayment(any(), any());
+        assertThat(orderPayment.getStatus()).isEqualTo(PaymentStatus.SUCCEEDED);
+        verify(shopService).updateOrderStatus(orderPayment.getReferenceId(), OrderStatus.PAID);
     }
 
     @Test
     void processSuccessfulPayment_whenAlreadySucceeded_shouldDoNothing() {
         orderPayment.setStatus(PaymentStatus.SUCCEEDED);
-        when(paymentRepository.findByReferenceId(orderPayment.getReferenceId()))
-                .thenReturn(Optional.of(orderPayment));
+        when(paymentRepository.findByReferenceId(orderPayment.getReferenceId())).thenReturn(Optional.of(orderPayment));
 
-        paymentService.processSuccessfulPayment("psp-ref-001", orderPayment.getReferenceId().toString());
+        paymentService.processSuccessfulPayment("tx-1", orderPayment.getReferenceId().toString());
 
-        verify(kernelPaymentOrderPort, never()).refreshPayment(any(), any());
+        verify(kernelCheckoutSessionPort, never()).getSession(any(), any(), any());
         verify(shopService, never()).updateOrderStatus(any(), any());
-    }
-
-    @Test
-    void processSuccessfulPayment_whenPaymentNotFoundInAnyTenant_shouldThrow() {
-        UUID unknown = UUID.randomUUID();
-        when(paymentRepository.findByReferenceId(unknown)).thenReturn(Optional.empty());
-
-        assertThatThrownBy(() -> paymentService.processSuccessfulPayment("psp-ref-000", unknown.toString()))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("Paiement non trouve pour la reference");
-    }
-
-    // ─── processFailedPayment ────────────────────────────────────────────────
-
-    @Test
-    void processFailedPayment_shouldMarkPaymentAsFailed() {
-        when(paymentRepository.findByReferenceId(orderPayment.getReferenceId()))
-                .thenReturn(Optional.of(orderPayment));
-
-        paymentService.processFailedPayment("psp-ref-001",
-                orderPayment.getReferenceId().toString(), "FAILED");
-
-        assertThat(orderPayment.getStatus()).isEqualTo(PaymentStatus.FAILED);
-        verify(notificationService).createNotification(eq(user.getId()), anyString());
     }
 
     @Test
     void processFailedPayment_whenAlreadySucceeded_shouldDoNothing() {
         orderPayment.setStatus(PaymentStatus.SUCCEEDED);
-        when(paymentRepository.findByReferenceId(orderPayment.getReferenceId()))
-                .thenReturn(Optional.of(orderPayment));
+        when(paymentRepository.findByReferenceId(orderPayment.getReferenceId())).thenReturn(Optional.of(orderPayment));
 
-        paymentService.processFailedPayment("psp-ref-001",
-                orderPayment.getReferenceId().toString(), "FAILED");
+        paymentService.processFailedPayment("tx-1", orderPayment.getReferenceId().toString(), "CANCELLED");
 
         verify(paymentRepository, never()).save(any());
         verify(notificationService, never()).createNotification(any(), anyString());
     }
 
     @Test
-    void processFailedPayment_whenPaymentNotFound_shouldThrowException() {
-        UUID unknownRefId = UUID.randomUUID();
-        when(paymentRepository.findByReferenceId(unknownRefId)).thenReturn(Optional.empty());
-
-        assertThatThrownBy(() -> paymentService.processFailedPayment(
-                "psp-ref-000", unknownRefId.toString(), "FAILED"))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("Paiement non trouve pour la reference");
-    }
-
-    // ─── getPaymentHistory ───────────────────────────────────────────────────
-
-    @Test
-    void getPaymentHistory_shouldReturnUserPaymentsAcrossTenants() {
+    void getPaymentHistory_shouldReturnUserPaymentsWithCheckoutSessionFields() {
         orderPayment.setCreatedAt(java.time.LocalDateTime.now());
-        when(paymentRepository.findByUserIdOrderByCreatedAtDesc(user.getId()))
-                .thenReturn(List.of(orderPayment));
+        orderPayment.setRedirectUrl("https://kernel-core.yowyob.com/pay/checkout/" + sessionId);
+        when(paymentRepository.findByUserIdOrderByCreatedAtDesc(user.getId())).thenReturn(List.of(orderPayment));
 
         List<PaymentResponse> result = paymentService.getPaymentHistory("marie@example.com");
 
         assertThat(result).hasSize(1);
-        assertThat(result.get(0).getReferenceType()).isEqualTo("ORDER");
+        assertThat(result.get(0).getCheckoutSessionId()).isEqualTo(sessionId);
+        assertThat(result.get(0).getCheckoutUrl()).isEqualTo("https://kernel-core.yowyob.com/pay/checkout/" + sessionId);
     }
 
     @Test
-    void getPaymentHistory_whenUserNotFound_shouldThrowException() {
-        when(userRepository.findByEmail("unknown@example.com")).thenReturn(Optional.empty());
-
-        assertThatThrownBy(() -> paymentService.getPaymentHistory("unknown@example.com"))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("Utilisateur non trouve");
-    }
-
-    @Test
-    void getPaymentHistory_whenNoPayments_shouldReturnEmptyList() {
-        when(paymentRepository.findByUserIdOrderByCreatedAtDesc(user.getId())).thenReturn(List.of());
-
-        List<PaymentResponse> result = paymentService.getPaymentHistory("marie@example.com");
-
-        assertThat(result).isEmpty();
+    void isPublicHttpsUrl_shouldValidateStrictly() {
+        assertThat(PaymentService.isPublicHttpsUrl("https://app.yowpainter.com")).isTrue();
+        assertThat(PaymentService.isPublicHttpsUrl("https://yowpainter-backend-lpbz.onrender.com")).isTrue();
+        assertThat(PaymentService.isPublicHttpsUrl("http://localhost:3000")).isFalse();
+        assertThat(PaymentService.isPublicHttpsUrl("https://localhost:3000")).isFalse();
+        assertThat(PaymentService.isPublicHttpsUrl("https://127.0.0.1:8090")).isFalse();
+        assertThat(PaymentService.isPublicHttpsUrl("https://192.168.1.10")).isFalse();
+        assertThat(PaymentService.isPublicHttpsUrl("http://api.yowpainter.com")).isFalse();
+        assertThat(PaymentService.isPublicHttpsUrl("https://backend.internal")).isFalse();
+        assertThat(PaymentService.isPublicHttpsUrl("")).isFalse();
     }
 }

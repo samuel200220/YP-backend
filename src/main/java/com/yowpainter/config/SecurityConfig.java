@@ -68,6 +68,7 @@ public class SecurityConfig {
                                 "/api/chat/**",
                                 "/api/messages/**",
                                 "/api/payment/callback",
+                                "/api/payment/webhook",
                                 "/api/files/*"
                         ).permitAll()
                         .anyRequest().authenticated()

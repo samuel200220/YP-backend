@@ -51,25 +51,24 @@ Le backend YowPainter est **toujours** un consommateur du kernel (auth, org, com
 - À succès du paiement : `POST /api/sales/orders/{id}/confirm` sur le kernel
 - Événements Kafka `SALES_ORDER_CONFIRMED` / `SALES_ORDER_CANCELLED` → sync statut commande locale
 
-### Paiement (module billing du kernel)
+### Paiement (Caisse Yowyob — Checkout Sessions)
 
-YowPainter **n'intègre aucun PSP en direct** : l'encaissement est délégué au kernel, qui pilote MyCoolPay (Mobile Money) et Stripe (carte). Les secrets PSP vivent dans le kernel.
+YowPainter **n'intègre aucun PSP en direct** : l'encaissement passe par la **Caisse Yowyob** (`/api/payments/checkout-sessions`, cf. `external-payment-integration (1).md`). L'acheteur règle avec son **portefeuille** en SSO sur YowYob Payment (`/pay/checkout/{id}`), et les fonds sont transférés au portefeuille de l'organisation vendeuse (`merchantOrganizationId`).
 
 | Étape | Appel |
 |---|---|
-| Initier | `POST /api/payments/orders` — `InitiatePaymentRequest` avec `idempotencyKey` dérivée de la référence métier (`yowpainter-<type>-<referenceId>`) |
-| Vérifier | `POST /api/payments/orders/{id}/refresh` — **seule source de vérité** sur l'issue d'un paiement |
-| Consulter | `GET /api/payments/orders/{id}` |
+| Créer la session | `POST /api/payments/checkout-sessions` — `merchantOrganizationId`, `items[]`, `currency="XAF"`, `reference` idempotente (`yowpainter-<type>-<referenceId>`), `returnUrl` & `webhookUrl` (omis si non HTTPS public) |
+| Vérifier avant livraison | `GET /api/payments/checkout-sessions/{id}` — **seule source de vérité** (`status == PAID`, `amount`, `currency`, `reference`, `merchantOrganizationId`) |
 
-Adaptateur : `KernelPaymentOrderHttpAdapter` (port `KernelPaymentOrderPort`).
+Adaptateur : `KernelCheckoutSessionHttpAdapter` (port `KernelCheckoutSessionPort`).
 
-**Authentification.** Ces endpoints sont **server-to-server** : ils s'authentifient avec les en-têtes `X-Client-Id` / `X-Api-Key` que `KernelHttpClient` envoie sur chaque appel. **Aucun jeton porteur n'est requis** — vérifié en direct (`X-Client-Id`+`X-Api-Key` seuls → 500 « amount is required », donc l'auth passe ; sans en-têtes → 401). On ne déclenche donc **jamais** de login admin bootstrap sur le chemin de paiement : un `/api/auth/login` sur le chemin critique était fragile (un hoquet de la gateway le faisait échouer et cassait tout le paiement). Le bearer de l'acheteur, s'il est présent dans le `RequestContext` pendant un checkout, est transmis en bonus mais n'est pas nécessaire.
+**Authentification.** Ces endpoints sont **server-to-server par clé d'API seule** : `KernelHttpClient.postWithApiKey` / `getWithApiKey` envoient uniquement `X-Client-Id`, `X-Api-Key` et `X-Tenant-Id` (sans propager de JWT acheteur ni de `X-Organization-Id`).
 
-**Règle de sécurité.** `POST /api/payment/callback` est public (l'émetteur ne s'authentifie pas auprès de nous). Son contenu n'est **jamais** une preuve de paiement : il ne sert qu'à désigner la référence à re-vérifier. `PaymentService` reconfirme systématiquement statut **et** montant via `refresh` avant tout effet de bord (commande payée, wallet crédité, facture émise). Un kernel injoignable ne valide jamais un paiement.
+**Règle de sécurité.** `POST /api/payment/webhook` (et `/api/payment/callback` rétrocompatible) est public et non signé. Son contenu n'est **jamais** une preuve de paiement : `PaymentService` relit systématiquement `GET /api/payments/checkout-sessions/{id}` et vérifie statut `PAID`, montant, devise, référence et `merchantOrganizationId` avant tout effet de bord (commande payée, facture émise, wallet crédité). Si la session est encore `OPEN`, le webhook forgé est ignoré (statut laissé `PENDING`).
 
-**Rattrapage.** `PaymentPollingService` rafraîchit toutes les 10 min les paiements `PENDING` de plus de 5 min, pour le cas d'un callback perdu.
+**Rattrapage.** `PaymentPollingService` relit toutes les 5 min les sessions `PENDING` depuis plus de 3 min (couvre aussi le cas local sans webhook HTTPS public).
 
-**Décaissement.** Aucun endpoint kernel de payout : `PayoutService` refuse la demande **avant** tout mouvement (un débit suivi d'un rollback laissait auparavant un retrait fantôme ancré sur la blockchain).
+**Décaissement (payout artiste).** Délégué à `GET /api/payments/withdrawals/availability` + `POST /api/payments/wallets/{walletId}/withdrawals/challenge` + `POST /api/payments/wallets/{walletId}/withdrawals`. Si `available = false`, `PayoutService` refuse la demande **avant** tout débit local.
 
 > ⚠️ Piège swagger. Les endpoints `/api/paiement` (billing legacy) renvoient un `PaymentView` **brut**, sans enveloppe `ApiResponse` — contrairement à `/api/payments/orders` et `/api/v1/blockchain/*` qui sont enveloppés. D'où les variantes `postRaw`/`putRaw`/`getRaw` de `KernelHttpClient`, à n'utiliser **que** pour `/api/paiement`.
 

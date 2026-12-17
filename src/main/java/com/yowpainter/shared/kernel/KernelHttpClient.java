@@ -40,6 +40,20 @@ public class KernelHttpClient {
         return exchange("POST", path, body, responseType, null);
     }
 
+    /**
+     * Appel serveur-a-serveur authentifie uniquement par cle d'application
+     * ({@code X-Client-Id}, {@code X-Api-Key}, {@code X-Tenant-Id}), sans
+     * propager de JWT utilisateur ni de {@code X-Organization-Id} depuis le
+     * {@link RequestContext}. Requis par l'API Caisse Yowyob (/api/payments/checkout-sessions).
+     */
+    public <T> T postWithApiKey(String path, Object body, Class<T> responseType) {
+        return exchangeApiKeyOnly("POST", path, body, responseType);
+    }
+
+    public <T> T getWithApiKey(String path, Class<T> responseType) {
+        return exchangeApiKeyOnly("GET", path, null, responseType);
+    }
+
     public <T> T postBootstrap(String path, Object body, Class<T> responseType) {
         return exchangeBootstrap("POST", path, body, responseType);
     }
@@ -418,6 +432,25 @@ public class KernelHttpClient {
         return parseResponse(response.getBody(), responseType);
     }
 
+    private <T> T exchangeApiKeyOnly(String method, String path, Object body, Class<T> responseType) {
+        logRequestApiKeyOnly(method, path, body);
+        RestClient.RequestBodySpec spec = restClient.method(org.springframework.http.HttpMethod.valueOf(method))
+                .uri(path)
+                .headers(headers -> applyClientHeaders(headers, properties.clientId(), properties.apiKey()));
+
+        if (body != null) {
+            spec = spec.contentType(MediaType.APPLICATION_JSON).body(body);
+        }
+
+        ResponseEntity<String> response = spec.retrieve()
+                .onStatus(status -> status.isError(), (request, clientResponse) -> {
+                    throw toKernelException(path, clientResponse);
+                })
+                .toEntity(String.class);
+
+        return parseResponse(response.getBody(), responseType);
+    }
+
     private <T> T exchangeBootstrap(String method, String path, Object body, Class<T> responseType) {
         logRequestBootstrap(method, path, body);
         RestClient.RequestBodySpec spec = restClient.method(org.springframework.http.HttpMethod.valueOf(method))
@@ -448,17 +481,13 @@ public class KernelHttpClient {
             String errorCode = null;
             if (!body.isBlank()) {
                 try {
-                    KernelApiResponse<?> parsed = objectMapper.readValue(body, KernelApiResponse.class);
-                    if (parsed.message() != null && !parsed.message().isBlank()) {
-                        message = parsed.message();
+                    JsonNode node = objectMapper.readTree(body);
+                    if (node.hasNonNull("errorCode")) {
+                        errorCode = node.get("errorCode").asText();
                     }
-                    errorCode = parsed.errorCode();
-                } catch (Exception ex) {
-                    message = extractFallbackKernelMessage(path, body, message);
+                } catch (Exception ignored) {
                 }
-                if (message.equals("Kernel call failed on " + path)) {
-                    message = extractFallbackKernelMessage(path, body, message);
-                }
+                message = extractFallbackKernelMessage(path, body, message);
             }
 
             System.err.println("<<< KERNEL HTTP RESPONSE ERROR <<<");
@@ -479,8 +508,24 @@ public class KernelHttpClient {
     private String extractFallbackKernelMessage(String path, String body, String defaultMessage) {
         try {
             JsonNode node = objectMapper.readTree(body);
+            StringBuilder sb = new StringBuilder();
             if (node.hasNonNull("message") && !node.get("message").asText().isBlank()) {
-                return node.get("message").asText();
+                sb.append(node.get("message").asText());
+            }
+            if (node.hasNonNull("errors") && node.get("errors").isArray() && !node.get("errors").isEmpty()) {
+                if (sb.length() > 0) sb.append(": ");
+                for (JsonNode err : node.get("errors")) {
+                    if (err.hasNonNull("defaultMessage")) {
+                        sb.append(err.get("defaultMessage").asText()).append("; ");
+                    } else if (err.hasNonNull("message")) {
+                        sb.append(err.get("message").asText()).append("; ");
+                    } else {
+                        sb.append(err.asText()).append("; ");
+                    }
+                }
+            }
+            if (sb.length() > 0) {
+                return sb.toString();
             }
             if (node.hasNonNull("error") && !node.get("error").asText().isBlank()) {
                 String error = node.get("error").asText();
@@ -567,6 +612,27 @@ public class KernelHttpClient {
             applyServerHeaders(tempHeaders, organizationId);
             System.out.println("Headers: " + tempHeaders);
             
+            if (body != null) {
+                System.out.println("Payload: " + objectMapper.writeValueAsString(body));
+            } else {
+                System.out.println("Payload: [Empty]");
+            }
+            System.out.println(">>> KERNEL HTTP REQUEST END >>>");
+        } catch (Exception ex) {
+            System.err.println("Failed to log kernel request details: " + ex.getMessage());
+        }
+    }
+
+    private void logRequestApiKeyOnly(String method, String path, Object body) {
+        try {
+            System.out.println(">>> KERNEL HTTP REQUEST START (API-KEY) >>>");
+            System.out.println("URL: " + properties.baseUrl() + path);
+            System.out.println("Method: " + method);
+
+            HttpHeaders tempHeaders = new HttpHeaders();
+            applyClientHeaders(tempHeaders, properties.clientId(), properties.apiKey());
+            System.out.println("Headers: " + tempHeaders);
+
             if (body != null) {
                 System.out.println("Payload: " + objectMapper.writeValueAsString(body));
             } else {

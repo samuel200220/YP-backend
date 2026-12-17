@@ -7,4 +7,5 @@ public interface WalletRepositoryPort {
 
     Wallet save(Wallet wallet);
     java.util.Optional<Wallet> findByArtistId(UUID artistId);
+    java.util.List<Wallet> findAll();
 }

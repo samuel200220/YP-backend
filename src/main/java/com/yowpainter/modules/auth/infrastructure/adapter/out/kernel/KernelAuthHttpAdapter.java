@@ -19,6 +19,7 @@ import com.yowpainter.modules.auth.infrastructure.adapter.out.kernel.dto.KernelS
 import com.yowpainter.modules.auth.infrastructure.adapter.out.kernel.dto.KernelSignUpRequestDto;
 import com.yowpainter.modules.auth.infrastructure.adapter.out.kernel.dto.KernelUserProfileResponseDto;
 import com.yowpainter.shared.kernel.KernelHttpClient;
+import com.yowpainter.shared.kernel.KernelUsernameUtils;
 import org.springframework.context.annotation.Primary;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
@@ -58,7 +59,7 @@ public class KernelAuthHttpAdapter implements KernelAuthPort {
                         command.firstName(),
                         command.lastName(),
                         command.email(),
-                        command.email(), // username
+                        KernelUsernameUtils.fromEmail(command.email()),
                         kernelProperties.tenantId(), // tenantId
                         command.password(),
                         command.accountType()
@@ -87,7 +88,7 @@ public class KernelAuthHttpAdapter implements KernelAuthPort {
                         command.firstName(),
                         command.lastName(),
                         command.email(),
-                        command.email(), // username
+                        KernelUsernameUtils.fromEmail(command.email()),
                         kernelProperties.tenantId(), // tenantId
                         command.password(),
                         command.accountType(),

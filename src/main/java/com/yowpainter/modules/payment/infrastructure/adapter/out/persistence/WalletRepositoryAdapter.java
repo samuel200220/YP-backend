@@ -22,4 +22,9 @@ public class WalletRepositoryAdapter implements WalletRepositoryPort {
     public java.util.Optional<Wallet> findByArtistId(UUID artistId) {
         return jpaRepository.findByArtist_Id(artistId);
     }
+
+    @Override
+    public java.util.List<Wallet> findAll() {
+        return jpaRepository.findAll();
+    }
 }

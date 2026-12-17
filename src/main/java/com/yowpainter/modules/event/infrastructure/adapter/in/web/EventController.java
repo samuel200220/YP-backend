@@ -186,14 +186,20 @@ public class EventController {
 
     @PostMapping("/events/reservations/{id}/checkout")
     @PreAuthorize("hasAnyRole('BUYER', 'ARTIST')")
-    @Operation(summary = "Initier le paiement Mobile Money (MOMO/Orange) pour une réservation")
+    @Operation(summary = "Initier le paiement d'une réservation via la Caisse Yowyob (YowYob Payment)")
     public ResponseEntity<Map<String, String>> checkoutReservation(
             @PathVariable UUID id,
-            @RequestParam String phoneNumber,
+            @RequestParam(required = false) String phoneNumber,
+            @RequestParam(required = false) String provider,
+            @RequestParam(required = false) String method,
             Authentication authentication) {
         String email = authenticatedUserResolver.requireEmail(authentication);
+        UUID currentUserId = authenticatedUserResolver.requireUserId(authentication);
 
         ReservationResponse reservation = eventService.getReservationById(id);
+        if (reservation.getUserId() != null && !reservation.getUserId().equals(currentUserId)) {
+            throw new IllegalArgumentException("Cette reservation n'appartient pas a l'utilisateur courant");
+        }
         EventResponse event = eventService.getEventById(reservation.getEventId());
 
         if (event.getTicketPrice().compareTo(java.math.BigDecimal.ZERO) == 0) {
@@ -204,21 +210,47 @@ public class EventController {
                 .orElseThrow(() -> new IllegalArgumentException("Artiste non trouve"))
                 .getSlug();
 
+        String itemLabel = (event.getName() != null && !event.getName().isBlank())
+                ? "Billet — " + event.getName()
+                : "Billet événement YowPainter";
+        var items = List.of(new com.yowpainter.shared.kernel.adapter.dto.KernelCheckoutSessionDtos.CheckoutItem(
+                itemLabel,
+                event.getLocation(),
+                1,
+                event.getTicketPrice()
+        ));
+
         var result = paymentService.initiatePayment(
                 id,
                 "RESERVATION",
                 event.getTicketPrice(),
                 tenantId,
                 email,
-                phoneNumber
+                items,
+                null,
+                null
         );
 
         Map<String, String> payload = new java.util.HashMap<>();
         payload.put("paymentReference", result.kernelOrderId());
         payload.put("paymentId", String.valueOf(result.paymentId()));
+        if (result.referenceId() != null) {
+            payload.put("referenceId", String.valueOf(result.referenceId()));
+        }
+        if (result.checkoutSessionId() != null) {
+            payload.put("sessionId", String.valueOf(result.checkoutSessionId()));
+            payload.put("checkoutSessionId", String.valueOf(result.checkoutSessionId()));
+        }
+        if (result.reference() != null) {
+            payload.put("reference", result.reference());
+        }
+        if (result.expiresAt() != null) {
+            payload.put("expiresAt", result.expiresAt().toString());
+        }
         payload.put("status", result.status());
-        if (result.redirectUrl() != null) {
-            payload.put("redirectUrl", result.redirectUrl());
+        if (result.checkoutUrl() != null) {
+            payload.put("checkoutUrl", result.checkoutUrl());
+            payload.put("redirectUrl", result.checkoutUrl());
         }
         return ResponseEntity.ok(payload);
     }

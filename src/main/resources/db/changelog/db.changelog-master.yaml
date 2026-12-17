@@ -5,4 +5,6 @@ databaseChangeLog:
       file: db/changelog/public/V2__add_blockchain_wallet.sql
   - include:
       file: db/changelog/public/V3__new_provisioning_pipeline.sql
+  - include:
+      file: db/changelog/public/V4__add_kernel_payment_wallet.sql
 

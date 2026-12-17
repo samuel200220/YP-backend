@@ -16,16 +16,18 @@ spring:
       max-request-size: 100MB
 
   datasource:
-    # Local : SPRING_DATASOURCE_* dans .env.local
-    # Render : PGHOST / PGPORT / PGDATABASE / PGUSER / PGPASSWORD (render.yaml)
+    # Local / Prod (Neon PostgreSQL) : SPRING_DATASOURCE_* dans .env.local ou variables d'environnement
+    # Fallback Docker Compose : PGHOST / PGPORT / PGDATABASE / PGUSER / PGPASSWORD
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://${PGHOST:localhost}:${PGPORT:5432}/${PGDATABASE:postgres}}
     username: ${SPRING_DATASOURCE_USERNAME:${PGUSER:postgres}}
     password: ${SPRING_DATASOURCE_PASSWORD:${PGPASSWORD:}}
     driver-class-name: org.postgresql.Driver
 
     hikari:
-      maximum-pool-size: 20
-      minimum-idle: 5
+      maximum-pool-size: 10
+      minimum-idle: 0
+      idle-timeout: 120000
+      max-lifetime: 240000
       schema: public
       connection-timeout: 30000
 
@@ -131,13 +133,14 @@ app:
     # Aligner sur l'enum réel du kernel cible si "ARTWORK" n'y figure pas.
     artwork-entity-type: ${APP_RATING_ARTWORK_ENTITY_TYPE:ARTWORK}
 
-  # Paiement : delegue au module billing du kernel core (POST /api/payments/orders).
-  # Le backend n'integre plus aucun PSP en direct — le kernel pilote MyCoolPay/Stripe.
+  # Paiement : delegue a la Caisse Yowyob (Kernel Core — POST /api/payments/checkout-sessions).
+  # L'acheteur regle avec son portefeuille en SSO sur YowYob Payment (/pay/checkout/{id}).
   payment:
-    # MYCOOLPAY (Mobile Money) | STRIPE (carte)
-    provider: ${PAYMENT_PROVIDER:MYCOOLPAY}
-    # MOBILE_MONEY | CARD
-    method: ${PAYMENT_METHOD:MOBILE_MONEY}
+    # Organisation plateforme recevant les frais d'abonnement (optionnel ; fallback sur l'organisation artiste si vide)
+    platform-organization-id: ${KSM_KERNEL_PLATFORM_ORGANIZATION_ID:}
+    # Legacy fallback pour anciens ordres
+    provider: ${PAYMENT_PROVIDER:YOWYOB_PAYMENT}
+    method: ${PAYMENT_METHOD:WALLET}
 
 # ======================================================
 # SWAGGER

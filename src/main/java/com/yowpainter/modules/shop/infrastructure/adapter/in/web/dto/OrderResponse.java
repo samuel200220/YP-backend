@@ -15,6 +15,10 @@ public class OrderResponse {
     private UUID id;
     private UUID buyerId;
     private String buyerName;
+    private UUID artistId;
+    private String artistSlug;
+    private String artistName;
+    private UUID organizationId;
     private OrderStatus status;
     private BigDecimal totalAmount;
     private String shippingAddress;

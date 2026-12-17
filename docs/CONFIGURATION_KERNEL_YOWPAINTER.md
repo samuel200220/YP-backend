@@ -146,13 +146,12 @@ PORT=8090
 # CORS + emails
 FRONTEND_URL=http://localhost:3000
 
-# URL publique du backend : le kernel l'utilise comme callbackUrl de paiement.
-# En local, le kernel doit pouvoir joindre cette URL (sinon : tunnel type ngrok).
+# URL publique HTTPS du backend : active webhookUrl (/api/payment/webhook) en production.
+# En local (http://localhost), webhookUrl et returnUrl sont omis automatiquement (le polling prend le relais).
 BACKEND_URL=http://localhost:8090
 
-# Paiement — le kernel pilote le PSP ; aucun secret PSP ici.
-PAYMENT_PROVIDER=MYCOOLPAY   # MYCOOLPAY (Mobile Money) | STRIPE (carte)
-PAYMENT_METHOD=MOBILE_MONEY  # MOBILE_MONEY | CARD
+# Optionnel : organisation plateforme encaissant les abonnements PRO / ELITE via Caisse Yowyob.
+# KSM_KERNEL_PLATFORM_ORGANIZATION_ID=f0c5c382-1fa4-4ce5-ad02-e9e6128a03b7
 
 # Compte admin kernel (inscription artiste/admin, provision rôles, paiements)
 KSM_KERNEL_BOOTSTRAP_ADMIN_USERNAME=platform-admin
@@ -171,11 +170,10 @@ Les variables ci-dessus alimentent `ksm.kernel.*` dans `src/main/resources/appli
 | `KSM_KERNEL_TENANT_ID` | `ksm.kernel.tenant-id` | Header `X-Tenant-Id` |
 | `KSM_KERNEL_JWK_SET_URI` | `ksm.kernel.jwk-set-uri` | Validation JWT RS256 |
 | `KSM_KERNEL_BOOTSTRAP_ADMIN_*` | `ksm.kernel.bootstrap-admin-*` | Session admin pour opérations privilégiées (dont paiements) |
-| `BACKEND_URL` | `app.backend-url` | `callbackUrl` transmise au kernel lors d'un paiement |
-| `PAYMENT_PROVIDER` | `app.payment.provider` | `MYCOOLPAY` \| `STRIPE` |
-| `PAYMENT_METHOD` | `app.payment.method` | `MOBILE_MONEY` \| `CARD` |
+| `BACKEND_URL` | `app.backend-url` | `webhookUrl` (`/api/payment/webhook`) transmise au kernel si HTTPS public |
+| `KSM_KERNEL_PLATFORM_ORGANIZATION_ID` | `app.payment.platform-organization-id` | Organisation plateforme créditée pour les abonnements (`PRO`/`ELITE`) |
 
-> Les identifiants des PSP (MyCoolPay, Stripe) se configurent **dans le kernel**, jamais dans YowPainter.
+> L'encaissement passe par la **Caisse Yowyob** (`POST /api/payments/checkout-sessions`) : l'acheteur paie avec son portefeuille en SSO. Aucun identifiant PSP n'est configuré dans YowPainter.
 
 ### 3.3 Démarrage
 
