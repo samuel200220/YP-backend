@@ -122,17 +122,18 @@ L'inscription admin YowPainter (`POST /api/admin/auth/register`) :
 
 ### 3.1 Fichier `.env.local`
 
-Copier `.env.example` → `.env.local` (ne **jamais** committer `.env.local`).
-
-Utiliser le modèle versionné comme source de référence, puis renseigner les
-identifiants fournis par votre instance Kernel :
+Copier `.env.example` vers `.env.local`, puis renseigner les valeurs propres à
+votre environnement. Ne jamais committer `.env.local` ni y inscrire des
+identifiants de production dans un exemple versionné.
 
 ```bash
 cp .env.example .env.local
-# Définir KSM_KERNEL_BASE_URL, KSM_KERNEL_CLIENT_ID,
-# KSM_KERNEL_API_KEY et KSM_KERNEL_TENANT_ID dans .env.local.
-# KSM_KERNEL_JWK_SET_URI est facultative; elle est dérivée de l'URL de base.
 ```
+
+Au minimum, configurer `KSM_KERNEL_BASE_URL`, `KSM_KERNEL_CLIENT_ID`,
+`KSM_KERNEL_API_KEY` et `KSM_KERNEL_TENANT_ID`. En local, l'URL de base peut
+pointer vers le Kernel stub. `KSM_KERNEL_JWK_SET_URI` est facultative si elle
+peut être dérivée de l'URL de base.
 
 ### 3.2 Mapping vers `application.yml`
 
@@ -149,11 +150,10 @@ Les variables ci-dessus alimentent `ksm.kernel.*` dans `src/main/resources/appli
 | `FRONTEND_URL` | `app.frontend-url` | Origine frontend et liens courriel |
 | `CORS_ALLOWED_ORIGINS` | `app.cors.allowed-origins` | Origines autorisées séparées par des virgules |
 | `KSM_KERNEL_BOOTSTRAP_ADMIN_*` | `ksm.kernel.bootstrap-admin-*` | Session admin pour opérations privilégiées (dont paiements) |
-| `BACKEND_URL` | `app.backend-url` | `callbackUrl` transmise au kernel lors d'un paiement |
-| `PAYMENT_PROVIDER` | `app.payment.provider` | `MYCOOLPAY` \| `STRIPE` |
-| `PAYMENT_METHOD` | `app.payment.method` | `MOBILE_MONEY` \| `CARD` |
+| `BACKEND_URL` | `app.backend-url` | `webhookUrl` (`/api/payment/webhook`) transmise au kernel si HTTPS public |
+| `KSM_KERNEL_PLATFORM_ORGANIZATION_ID` | `app.payment.platform-organization-id` | Organisation plateforme créditée pour les abonnements (`PRO`/`ELITE`) |
 
-> Les identifiants des PSP (MyCoolPay, Stripe) se configurent **dans le kernel**, jamais dans YowPainter.
+> L'encaissement passe par la **Caisse Yowyob** (`POST /api/payments/checkout-sessions`) : l'acheteur paie avec son portefeuille en SSO. Aucun identifiant PSP n'est configuré dans YowPainter.
 
 ### 3.3 Démarrage
 

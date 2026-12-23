@@ -6,7 +6,10 @@ import java.util.UUID;
 public interface PaymentRepositoryPort {
 
     Payment save(Payment payment);
+    java.util.Optional<Payment> findById(UUID id);
     java.util.Optional<Payment> findByReferenceId(UUID referenceId);
+    java.util.Optional<Payment> findByCheckoutSessionId(UUID checkoutSessionId);
     java.util.List<Payment> findByUserIdOrderByCreatedAtDesc(UUID userId);
+    java.util.List<Payment> findAllByOrderByCreatedAtDesc();
     java.util.List<Payment> findByStatusAndCreatedAtBefore(com.yowpainter.modules.shop.domain.model.PaymentStatus status, java.time.LocalDateTime createdAt);
 }

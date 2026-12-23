@@ -82,7 +82,7 @@ public class ShopService {
                 OrganizationContext.setOrganizationId(artist.getOrganizationId());
                 List<OrderResponse> tenantPurchases = tenantTransactionExecutor.execute(() -> 
                     orderRepository.findByBuyerIdOrderByCreatedAtDesc(buyer.getId()).stream()
-                            .map(this::mapToOrderResponse)
+                            .map(order -> mapToOrderResponse(order, artist))
                             .collect(Collectors.toList())
                 );
                 allPurchases.addAll(tenantPurchases);
@@ -152,6 +152,10 @@ public class ShopService {
     }
 
     private OrderResponse mapToOrderResponse(Order order) {
+        return mapToOrderResponse(order, null);
+    }
+
+    private OrderResponse mapToOrderResponse(Order order, Artist artist) {
         AppUser buyer = appUserRepository.findById(order.getBuyerId()).orElse(null);
         String buyerName = (buyer != null) ? buyer.getFirstName() + " " + buyer.getLastName() : "Inconnu";
 
@@ -159,6 +163,10 @@ public class ShopService {
                 .id(order.getId())
                 .buyerId(order.getBuyerId())
                 .buyerName(buyerName)
+                .artistId(artist != null ? artist.getId() : null)
+                .artistSlug(artist != null ? artist.getSlug() : null)
+                .artistName(artist != null ? artist.getArtistName() : null)
+                .organizationId(order.getOrganizationId())
                 .status(order.getStatus())
                 .totalAmount(order.getTotalAmount())
                 .shippingAddress(order.getShippingAddress())

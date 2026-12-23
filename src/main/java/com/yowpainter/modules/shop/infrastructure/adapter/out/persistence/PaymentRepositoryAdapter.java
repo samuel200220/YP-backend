@@ -19,13 +19,28 @@ public class PaymentRepositoryAdapter implements PaymentRepositoryPort {
     }
 
     @Override
+    public java.util.Optional<Payment> findById(UUID id) {
+        return jpaRepository.findById(id);
+    }
+
+    @Override
     public java.util.Optional<Payment> findByReferenceId(UUID referenceId) {
         return jpaRepository.findByReferenceId(referenceId);
     }
 
     @Override
+    public java.util.Optional<Payment> findByCheckoutSessionId(UUID checkoutSessionId) {
+        return jpaRepository.findByCheckoutSessionId(checkoutSessionId);
+    }
+
+    @Override
     public java.util.List<Payment> findByUserIdOrderByCreatedAtDesc(UUID userId) {
         return jpaRepository.findByUserIdOrderByCreatedAtDesc(userId);
+    }
+
+    @Override
+    public java.util.List<Payment> findAllByOrderByCreatedAtDesc() {
+        return jpaRepository.findAllByOrderByCreatedAtDesc();
     }
 
     @Override

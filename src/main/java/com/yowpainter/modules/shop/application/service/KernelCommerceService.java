@@ -142,8 +142,7 @@ public class KernelCommerceService {
     }
 
     public OrderResponse placeOrder(String buyerEmail, String artistSlug, OrderCreateRequest request) {
-        Artist artist = ArtistRepositoryPort.findBySlugOrId(artistRepository, artistSlug)
-                .orElseThrow(() -> new IllegalArgumentException("Artiste introuvable"));
+        Artist artist = resolveArtistBySlugOrId(artistSlug);
         if (artist.getOrganizationId() == null) {
             throw new IllegalStateException("Organisation de l'artiste manquante");
         }
@@ -154,6 +153,13 @@ public class KernelCommerceService {
                         .orElseThrow(() -> new IllegalArgumentException("Acheteur introuvable"));
                 Product product = productRepository.findById(request.getProductId())
                         .orElseThrow(() -> new IllegalArgumentException("Produit introuvable"));
+                if (!product.isActive()) {
+                    throw new IllegalStateException("Ce produit n'est plus disponible a la vente");
+                }
+                int qty = request.getQuantity() > 0 ? request.getQuantity() : 1;
+                if (product.getStockQuantity() < qty) {
+                    throw new IllegalStateException("Stock insuffisant pour ce produit");
+                }
                 if (product.getKernelProductId() == null || product.getOrganizationId() == null) {
                     throw new IllegalStateException("Produit non synchronise avec le kernel");
                 }
@@ -175,7 +181,7 @@ public class KernelCommerceService {
                         new KernelSalesPort.CreateSalesOrderCommand(
                                 product.getOrganizationId(),
                                 product.getKernelProductId(),
-                                BigDecimal.valueOf(request.getQuantity()),
+                                BigDecimal.valueOf(qty),
                                 product.getPrice(),
                                 kernelProperties.defaultCurrency(),
                                 "YP-" + UUID.randomUUID().toString().substring(0, 8)
@@ -184,34 +190,49 @@ public class KernelCommerceService {
                 );
 
                 // L'article est reserve des la commande ; une commande abandonnee le remet en stock.
-                product.setStockQuantity(product.getStockQuantity() - request.getQuantity());
-                productRepository.save(product);
-                if (product.getStockQuantity() == 0 && product.getArtwork() != null) {
+                product.setStockQuantity(product.getStockQuantity() - qty);
+                if (product.getStockQuantity() <= 0 && product.getArtwork() != null) {
                     Artwork artwork = product.getArtwork();
                     artwork.setStatus(com.yowpainter.modules.artwork.domain.model.ArtworkStatus.SOLD);
                     artworkRepository.save(artwork);
                 }
+                productRepository.save(product);
 
                 Order order = Order.builder()
                         .buyerId(buyer.getId())
                         .shippingAddress(request.getShippingAddress())
                         .status(mapKernelStatus(kernelOrder.status()))
                         .totalAmount(kernelOrder.totalAmount() != null ? kernelOrder.totalAmount()
-                                : product.getPrice().multiply(BigDecimal.valueOf(request.getQuantity())))
+                                : product.getPrice().multiply(BigDecimal.valueOf(qty)))
                         .kernelSalesOrderId(kernelOrder.id())
                         .organizationId(product.getOrganizationId())
                         .build();
                 order.addItem(OrderItem.builder()
                         .product(product)
-                        .quantity(request.getQuantity())
+                        .quantity(qty)
                         .unitPrice(product.getPrice())
                         .build());
 
-                return mapToOrderResponse(orderRepository.save(order));
+                return mapToOrderResponse(orderRepository.save(order), artist);
             });
         } finally {
             OrganizationContext.clear();
         }
+    }
+
+    private Artist resolveArtistBySlugOrId(String identifier) {
+        if (identifier == null || identifier.isBlank()) {
+            throw new IllegalArgumentException("Artiste introuvable");
+        }
+        return artistRepository.findBySlug(identifier)
+                .or(() -> {
+                    try {
+                        return artistRepository.findById(UUID.fromString(identifier));
+                    } catch (IllegalArgumentException ex) {
+                        return java.util.Optional.empty();
+                    }
+                })
+                .orElseThrow(() -> new IllegalArgumentException("Artiste introuvable"));
     }
 
     @Transactional(readOnly = true)
@@ -318,12 +339,23 @@ public class KernelCommerceService {
     }
 
     private OrderResponse mapToOrderResponse(Order order) {
+        Artist artist = order.getOrganizationId() != null
+                ? artistRepository.findByOrganizationId(order.getOrganizationId()).orElse(null)
+                : null;
+        return mapToOrderResponse(order, artist);
+    }
+
+    private OrderResponse mapToOrderResponse(Order order, Artist artist) {
         AppUser buyer = appUserRepository.findById(order.getBuyerId()).orElse(null);
         String buyerName = buyer != null ? buyer.getFirstName() + " " + buyer.getLastName() : "Inconnu";
         return OrderResponse.builder()
                 .id(order.getId())
                 .buyerId(order.getBuyerId())
                 .buyerName(buyerName)
+                .artistId(artist != null ? artist.getId() : null)
+                .artistSlug(artist != null ? artist.getSlug() : null)
+                .artistName(artist != null ? artist.getArtistName() : null)
+                .organizationId(order.getOrganizationId())
                 .status(order.getStatus())
                 .totalAmount(order.getTotalAmount())
                 .shippingAddress(order.getShippingAddress())

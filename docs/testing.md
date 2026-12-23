@@ -8,7 +8,7 @@ Ce document fournit les procédures détaillées pour tester et valider l'ensemb
 
 Le test complet du système requiert l'interaction avec deux interfaces Swagger distinctes :
 1.  **Swagger YowPainter Backend (Local/Dev) :** Accessible sur `http://localhost:8090/swagger-ui/index.html` (ou l'URL de votre déploiement). C'est l'interface principale pour tester tous les flux métiers et l'authentification des utilisateurs finaux de YowPainter.
-2.  **Swagger KSM Kernel Core (IAM tiers) :** Accessible sur `https://kernel-core.yowyob.com/swagger-ui/index.html`. C'est l'interface pour auditer et vérifier que les ressources d'identité (Utilisateurs, Organisations, Rôles, Permissions) ont bien été provisionnées ou configurées par YowPainter dans le fournisseur IAM.
+2.  **Swagger KSM Kernel Core (IAM tiers) :** Accessible sur `https://kernel-core-dev.yowyob.com/swagger-ui/index.html`. C'est l'interface pour auditer et vérifier que les ressources d'identité (Utilisateurs, Organisations, Rôles, Permissions) ont bien été provisionnées ou configurées par YowPainter dans le fournisseur IAM.
 
 ---
 
@@ -32,7 +32,11 @@ Le test complet du système requiert l'interaction avec deux interfaces Swagger 
 *   **Vérification sous-jacente :**
     1.  Le backend YowPainter relaie la requête au Kernel IAM et crée le compte de l'utilisateur.
     2.  *(Facultatif)* Sur le **Swagger KSM Kernel Core**, vous pouvez exécuter un endpoint de recherche d'utilisateur pour vérifier la présence du compte créé sous l'identifiant IAM.
-    3.  Dans la base de données de YowPainter, vérifiez que l'utilisateur est présent dans la table `public.app_user` et l'artiste à l'état `PENDING_APPROVAL` dans `public.artist`.
+    3.  Dans la base de données de YowPainter, vérifiez que l'utilisateur est présent dans la table `public.app_user` et l'artiste à l'état `PENDING_EMAIL` dans `public.artist`.
+
+> **Nouveau pipeline KSM (résumé).** Le provisioning automatique « en un coup » a été supprimé. Le parcours est désormais **auto-service + deux approbations admin distinctes** :
+> `PENDING_EMAIL` → `EMAIL_VERIFIED` → *(artiste)* **Devenir Business Actor** → `BA_PENDING_APPROVAL` → *(admin)* **Approuver le BA** → `BA_APPROVED` → *(artiste)* **Créer l'organisation** → `ORG_PENDING_APPROVAL` → *(admin)* **Approuver l'organisation** → `ACTIVE`.
+> Le frontend n'appelle jamais le Kernel directement : tout passe par le backend YowPainter, qui **relaie le JWT** de l'utilisateur (artiste) ou de l'admin connecté vers le Kernel. Il n'y a plus de compte technique `platform-admin` ni de reprise MFA côté YowPainter.
 
 ---
 
@@ -105,44 +109,67 @@ Si les identifiants techniques `platform-admin` du Kernel requièrent une valida
 2.  **Détection du MFA :** Si le Kernel renvoie une demande de MFA (status `CONFIRM_MFA`), le backend lève une exception `KernelMfaRequiredException`.
 3.  **Persistance de la session en base :** Le token MFA temporaire est enregistré dans la table `public.pending_provision_session` avec l'identifiant de l'artiste en guise d'ID de session.
 4.  **Retour de la réponse MFA_REQUIRED :** Le contrôleur retourne une réponse JSON avec le statut `MFA_REQUIRED` et l'identifiant de session :
+### Étape 3 : Devenir Business Actor & approbations admin (nouveau pipeline)
+
+L'ancien endpoint `POST /api/admin/artists/{id}/approve(/confirm)` (auto-provisioning + reprise MFA `platform-admin`) **n'existe plus**. Il est remplacé par un parcours auto-service côté artiste et **deux approbations de gouvernance** côté admin, toutes relayées au Kernel avec le JWT de l'appelant.
+
+#### A. Rôles
+
+1. **Artiste** (`ROLE_ARTIST`, ex. `samuelftagat@gmail.com`) : pilote lui-même ses étapes (devenir Business Actor, créer son organisation) depuis le frontend YowPainter. Le backend relaie son JWT au Kernel.
+2. **Administrateur YowPainter** (`ROLE_ADMIN`) : approuve/rejette le Business Actor puis l'organisation. Son **propre** JWT (avec MFA géré au login Kernel) est relayé à la gouvernance Kernel. YowPainter n'utilise plus de compte technique.
+
+> Identifiants admin de la plateforme (hautement sensibles) : `savio…@gmail.com`. La connexion admin déclenche un **code MFA à 6 chiffres par e-mail** ; ce MFA est traité au **login** (Kernel), pas à chaque approbation.
+
+#### B. Prérequis
+
+1. L'artiste a vérifié son e-mail (`GET/POST /api/auth/confirm-email`) → statut local `EMAIL_VERIFIED`.
+2. L'admin est connecté (`POST /api/auth/login`) et son `accessToken` est collé dans **Authorize** (Swagger) au format `Bearer <token>`.
+
+#### C. Étape artiste 1 — Devenir Business Actor
+*   **Authentifié en tant qu'artiste.**
+*   `POST /api/artist/provisioning/business-actor`
     ```json
     {
-      "status": "MFA_REQUIRED",
-      "message": "Veuillez saisir le code reçu par email.",
-      "mfaSessionId": "2df1c461-d8ec-4d29-b73d-5442b6765d99"
+      "name": "John Art",
+      "niu": "P123456789",
+      "tradeRegistryNumber": "RC/DLA/2024/B/123",
+      "businessId": "BIZ-001",
+      "contactPhone": "+237670000000",
+      "businessAddress": "Douala, Cameroun",
+      "businessProfile": "Peintre contemporain"
     }
     ```
+*   **Vérifications :** le backend relaie vers le Kernel `POST /api/actors/onboarding` (statut Kernel `PENDING_REVIEW`). Localement, `public.artist.status` passe à `BA_PENDING_APPROVAL` et `kernel_actor_id` est renseigné. **Idempotence :** un second appel est refusé (un seul Business Actor par compte).
+*   Suivi : `GET /api/artist/provisioning/status` renvoie l'étape courante (index + libellé) pour le Stepper.
 
-#### E. Appel de la Confirmation MFA (Reprise)
-Une fois le code MFA reçu par e-mail, l'administrateur confirme le code :
-*   **Endpoint à appeler :** `POST /api/admin/artists/{id}/approve/confirm`
-*   **Payload à soumettre :**
+#### D. Étape admin 1 — Approuver le Business Actor
+*   **Authentifié en tant qu'admin.**
+*   Lister : `GET /api/admin/business-actors?status=PENDING_REVIEW` (relaie `GET /api/administration/governance/business-actors`).
+*   Approuver : `POST /api/admin/business-actors/{businessActorId}/approve` (corps optionnel `{ "reason": "..." }`) → relaie `POST /api/administration/governance/business-actors/{id}` avec `{ "action": "APPROVE" }`.
+*   **Vérifications :** côté Kernel le BA passe `APPROVED` ; localement l'artiste passe `BA_APPROVED`. L'espace (tenant dédié) devient disponible dans les contextes de login de l'artiste. Rejet : `.../reject`.
+
+#### E. Étape artiste 2 — Créer l'organisation
+*   **Authentifié en tant qu'artiste (reconnecté pour rafraîchir son statut).**
+*   `POST /api/artist/provisioning/organization`
     ```json
-    {
-      "mfaCode": "123456"
-    }
+    { "name": "Galerie John Art", "longName": "Galerie John Art SARL" }
     ```
-*   **Vérification sous-jacente :**
-    1.  Le backend soumet le code avec le jeton MFA récupéré de la table `pending_provision_session` au Kernel via `/api/auth/login/mfa/confirm`.
-    2.  Le Kernel retourne l'access token d'administration qui est mis en cache.
-    3.  Le provisioning de l'artiste reprend automatiquement là où il s'était arrêté de manière transactionnelle.
-    4.  **Idempotence :** Si l'organisation avait déjà été créée lors de la première tentative, le backend la recherche par son slug via `GET /api/organizations/search?q={slug}` pour éviter les conflits `409` et réutiliser l'organisation existante.
-    5.  La session MFA temporaire est supprimée à la réussite du provisioning.
+*   **Vérifications :** relaie vers le Kernel `POST /api/organizations` (dans l'espace actif). Localement `organization_id` est renseigné et le statut passe `ORG_PENDING_APPROVAL`. **Idempotence :** une seule organisation par compte.
 
-#### F. Gestion des Erreurs MFA et Codes Métiers
-Le backend gère et traduit précisément les codes d'erreur du Kernel dans le corps de réponse :
-*   **Code MFA Invalide :** Si le code est incorrect, retourne `400 Bad Request` avec `"AUTH_MFA_INVALID_CODE : Code MFA invalide."`.
-*   **Code MFA Expiré :** Si le code est expiré, retourne `400 Bad Request` avec `"AUTH_MFA_EXPIRED : Code MFA expiré."`.
-*   **Identifiants Invalides :** Si les identifiants techniques sont incorrects, retourne `"AUTH_INVALID_CREDENTIALS : Identifiants de connexion invalides."`.
-*   **Indisponibilité :** Si le réseau ou le Kernel est inaccessible, retourne `"NETWORK_ERROR"`.
+#### F. Étape admin 2 — Approuver l'organisation
+*   **Authentifié en tant qu'admin.**
+*   Lister : `GET /api/admin/organizations` (relaie `GET /api/administration/governance/organizations`).
+*   Approuver : `POST /api/admin/organizations/{organizationId}/approve` → relaie `POST /api/administration/governance/organizations/{id}` avec `{ "action": "APPROVE" }`.
+*   **Effets de bord :** l'artiste passe `ACTIVE` ; le backend crée le schéma tenant `tenant_<organization_id>` (migrations Liquibase `db/changelog/db.changelog-tenant.yaml`) et provisionne le wallet blockchain. Rejet : `.../reject`.
 
-#### G. Vérifications post-approbation
-1.  **Vérification de l'Organisation Kernel :**
-    *   L'artiste passe au statut `ACTIVE` en base locale.
-    *   Une organisation Kernel a été créée et activée. Sur le **Swagger KSM Kernel Core**, vous pouvez appeler `GET /api/v1/organizations/{organizationId}` pour vérifier sa validité.
-2.  **Vérification de la base de données (Multi-Tenant) :**
-    *   Dans PostgreSQL, vérifiez qu'un nouveau schéma nommé `tenant_<organization_id>` (ex: `tenant_58aa299f-b7f2-4049-a6b2-0e738f1df2e0`) a été créé.
-    *   Vérifiez que toutes les tables (comme `artwork`, `order`, etc.) y ont été créées automatiquement par les migrations Liquibase (`db/changelog/db.changelog-tenant.yaml`).
+#### G. Gestion des erreurs Kernel
+Le backend traduit les erreurs Kernel dans le corps de réponse (`{ "message": ... }`) :
+`AUTH_UNAUTHORIZED` (401), `AUTH_FORBIDDEN` (403), `NOT_FOUND` (404), `CONFLICT` (409), `MFA_REQUIRED`, `KERNEL_UNAVAILABLE` (5xx), `NETWORK_ERROR` (Kernel injoignable).
+
+#### H. Vérifications post-approbation
+1.  **Organisation Kernel** : sur le Swagger Kernel, `GET /api/organizations/{organizationId}` doit être valide/approuvée.
+2.  **Base multi-tenant** : un schéma `tenant_<organization_id>` existe et contient les tables tenant (`artwork`, `order`, …) créées automatiquement par Liquibase.
+3.  **Statut local** : `public.artist.status = 'ACTIVE'` pour l'artiste concerné.
 
 ---
 
@@ -166,14 +193,20 @@ Le backend gère et traduit précisément les codes d'erreur du Kernel dans le c
 
 ---
 
-### Étape 5 : Flux de Commande et Paiement PaymentProvider
-*   **Interface de test :** **Swagger YowPainter Backend** (authentifié avec un compte Acheteur)
-*   **Endpoint à appeler :** `POST /api/orders`
-*   **Vérification sous-jacente :**
-    1.  La commande est créée dans le schéma tenant de l'artiste vendeur.
-    2.  Initiez le paiement via `POST /api/payments/initiate`.
-    3.  PaymentProvider Sandbox simule le prélèvement et notifie le backend sur le webhook de notification (`POST /api/payments/callback`).
-    4.  Le callback met à jour le statut du paiement en `SUCCESSFUL` directement dans la table `payment` du schéma du tenant concerné, puis ajuste le solde du portefeuille dans `public.wallet`.
+### Étape 5 : Flux de Commande, Paiement Caisse Yowyob (YowYob Payment), Facturation et Wallet
+*   **Interfaces de test :** **Swagger YowPainter Backend** (`http://localhost:8090/swagger-ui/index.html`) et la caisse **YowYob Payment** (`checkoutUrl` renvoyée par le Kernel).
+*   **Flux Boutique (Acheteur `ROLE_BUYER`) :**
+    1.  Créez la commande dans le tenant de l'artiste via `POST /api/shop/v1/public/{artistSlug}/orders` (`productId`, `quantity`, `shippingAddress`).
+    2.  Initiez la session de paiement via `POST /api/shop/orders/{orderId}/checkout` (sans numéro Mobile Money requis : le backend appelle `POST /api/payments/checkout-sessions` côté Kernel avec sa clé d'API seule — `X-Client-Id`, `X-Api-Key`, `X-Tenant-Id` — en passant `merchantOrganizationId`, les `items`, `currency: "XAF"` et la `reference` idempotente, et retourne `{ sessionId, checkoutSessionId, checkoutUrl, redirectUrl, paymentId, referenceId, reference, status, expiresAt }`).
+    3.  Ouvrez `checkoutUrl` (`https://kernel-core-dev.yowyob.com/pay/checkout/{sessionId}`), connectez-vous en SSO dans le même tenant si besoin, choisissez un portefeuille (rechargeable par Mobile Money dans YowYob Payment si nécessaire) et validez avec le code reçu.
+    4.  Interrogez `GET /api/payment/status/{orderId}` (ou `GET /api/payment/sessions/{sessionId}/status`) : le backend relit `GET /api/payments/checkout-sessions/{sessionId}` côté Kernel, vérifie **les 5 critères** (`status == PAID`, `amount`, `currency`, `reference`, `merchantOrganizationId`), passe la commande en `PAID`, génère la facture (`GET /api/invoices/my-purchases` et `GET /api/invoices/{invoiceNumber}/pdf`), crédite le wallet miroir artiste (montant net après commission) dans `public.wallet` et ancre la transaction sur la blockchain après commit.
+    5.  *(Test de sécurité webhook)* `POST /api/payment/webhook` (et `/api/payment/callback`) est public, mais **ne valide jamais** un paiement sans relecture préalable via `GET /api/payments/checkout-sessions/{sessionId}`. Si la session est encore `OPEN`, un webhook forgé `"PAID"` est ignoré et le paiement reste `PENDING`.
+*   **Flux Portefeuille, Retrait & Abonnement (Artiste `ROLE_ARTIST`) :**
+    1.  Consultez `GET /api/wallet/summary`, `GET /api/wallet/transactions` et `GET /api/payment/received`.
+    2.  Vérifiez la disponibilité des décaissements Kernel via `GET /api/wallet/withdrawals/availability`, puis testez `POST /api/wallet/withdraw/challenge` et `POST /api/wallet/withdraw` (retrait Mobile Money).
+    3.  Testez l'upgrade de forfait via `POST /api/subscription/upgrade/checkout?plan=PRO`, ouvrez `checkoutUrl` sur YowYob Payment, puis vérifiez le `referenceId` retourné sur `GET /api/payment/status/{referenceId}`.
+*   **Flux Supervision (Admin `ROLE_ADMIN`) :**
+    *   Consultez `GET /api/admin/payments`, `GET /api/admin/payments/wallets` et forcez une resynchronisation via `POST /api/admin/payments/{referenceId}/refresh`.
 
 ---
 

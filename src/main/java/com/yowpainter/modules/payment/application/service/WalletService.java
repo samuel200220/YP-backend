@@ -6,16 +6,22 @@ import com.yowpainter.modules.payment.domain.model.WalletTransaction;
 import com.yowpainter.modules.payment.domain.model.WalletTransactionType;
 import com.yowpainter.modules.payment.domain.port.out.WalletRepositoryPort;
 import com.yowpainter.modules.payment.domain.port.out.WalletTransactionRepositoryPort;
+import com.yowpainter.shared.kernel.KernelBootstrapAdminSession;
+import com.yowpainter.shared.kernel.adapter.dto.KernelBillingWalletDtos;
+import com.yowpainter.shared.kernel.port.KernelBillingWalletPort;
+import com.yowpainter.shared.kernel.port.KernelWalletPort;
+import com.yowpainter.shared.tenant.TenantTransactionExecutor;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.time.YearMonth;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
-import com.yowpainter.shared.kernel.port.KernelWalletPort;
-import com.yowpainter.shared.kernel.KernelBootstrapAdminSession;
 
 @Slf4j
 @Service
@@ -25,8 +31,9 @@ public class WalletService {
     private final WalletRepositoryPort walletRepository;
     private final WalletTransactionRepositoryPort transactionRepository;
     private final KernelWalletPort kernelWalletPort;
+    private final KernelBillingWalletPort kernelBillingWalletPort;
     private final KernelBootstrapAdminSession bootstrapAdminSession;
-    private final com.yowpainter.shared.tenant.TenantTransactionExecutor tenantTransactionExecutor;
+    private final TenantTransactionExecutor tenantTransactionExecutor;
 
     public Wallet getWalletForArtist(Artist artist) {
         return walletRepository.findByArtistId(artist.getId())
@@ -47,7 +54,7 @@ public class WalletService {
     @Transactional
     public Wallet createBlockchainWallet(Artist artist, String accessToken) {
         log.info("Creating new blockchain wallet for artist: {}", artist.getArtistName());
-        
+
         com.yowpainter.shared.kernel.adapter.dto.KernelGeneratedWalletResponseDto generated = null;
         try {
             generated = kernelWalletPort.createWallet(artist.getOrganizationId(), artist.getArtistName() + " Wallet", accessToken);
@@ -69,7 +76,68 @@ public class WalletService {
             wallet.setBlockchainFingerprint(generated.fingerprint());
         }
 
+        // Provisionner egalement le wallet billing kernel (12-payment-plan)
+        tryProvisionKernelBillingWallet(wallet, artist, accessToken);
+
         return walletRepository.save(wallet);
+    }
+
+    /**
+     * S'assure que le wallet dispose d'un {@code kernelWalletId} dans le module
+     * 12-payment-plan (/api/payments/wallets) afin de pouvoir verifier l'eligibilite
+     * et executer les retraits / transactions kernel.
+     */
+    @Transactional
+    public Wallet ensureKernelBillingWallet(Artist artist, String accessToken) {
+        Wallet wallet = getWalletForArtist(artist);
+        if (wallet.getKernelWalletId() != null || artist.getOrganizationId() == null) {
+            return wallet;
+        }
+        tryProvisionKernelBillingWallet(wallet, artist, accessToken);
+        return walletRepository.save(wallet);
+    }
+
+    private void tryProvisionKernelBillingWallet(Wallet wallet, Artist artist, String accessToken) {
+        if (artist.getOrganizationId() == null) {
+            return;
+        }
+        String token = (accessToken != null && !accessToken.isBlank())
+                ? accessToken
+                : safeBootstrapToken();
+        try {
+            KernelBillingWalletDtos.WalletResponse existing = kernelBillingWalletPort.getWalletByOwner(
+                    artist.getOrganizationId(), artist.getOrganizationId(), token);
+            if (existing != null && existing.id() != null) {
+                wallet.setKernelWalletId(existing.id());
+                return;
+            }
+        } catch (Exception ignored) {
+            // Absent : on tente la creation ci-dessous.
+        }
+        try {
+            KernelBillingWalletDtos.WalletResponse created = kernelBillingWalletPort.createWallet(
+                    new KernelBillingWalletDtos.CreateWalletRequest(
+                            artist.getOrganizationId(),
+                            "ORGANIZATION",
+                            artist.getArtistName() != null ? artist.getArtistName() : artist.getSlug()
+                    ),
+                    artist.getOrganizationId(),
+                    token
+            );
+            if (created != null && created.id() != null) {
+                wallet.setKernelWalletId(created.id());
+            }
+        } catch (Exception e) {
+            log.warn("Provisioning kernel billing wallet differe pour {}: {}", artist.getEmail(), e.getMessage());
+        }
+    }
+
+    private String safeBootstrapToken() {
+        try {
+            return bootstrapAdminSession.getBootstrapAdminAccessToken();
+        } catch (Exception ex) {
+            return null;
+        }
     }
 
     @Transactional
@@ -85,6 +153,7 @@ public class WalletService {
                 .type(type)
                 .referenceId(referenceId)
                 .description(description)
+                .status("COMPLETED")
                 .build();
         transactionRepository.save(transaction);
 
@@ -95,6 +164,12 @@ public class WalletService {
 
     @Transactional
     public void debitWallet(Artist artist, BigDecimal amount, WalletTransactionType type, UUID referenceId, String description) {
+        debitWallet(artist, amount, type, referenceId, description, null, "COMPLETED");
+    }
+
+    @Transactional
+    public void debitWallet(Artist artist, BigDecimal amount, WalletTransactionType type, UUID referenceId,
+                            String description, UUID kernelTransactionId, String status) {
         Wallet wallet = getWalletForArtist(artist);
 
         if (wallet.getBalance().compareTo(amount) < 0) {
@@ -110,6 +185,8 @@ public class WalletService {
                 .type(type)
                 .referenceId(referenceId)
                 .description(description)
+                .kernelTransactionId(kernelTransactionId)
+                .status(status != null ? status : "COMPLETED")
                 .build();
         transactionRepository.save(transaction);
 
@@ -119,12 +196,51 @@ public class WalletService {
     }
 
     /**
-     * Donnees necessaires a l'ancrage, capturees pendant la transaction.
-     * <p>
-     * L'ancrage s'execute apres le commit, hors session Hibernate : on ne peut
-     * plus y traverser d'association paresseuse (wallet.getArtist()).
-     * </p>
+     * Synthese financiere pour le dashboard artiste : solde, revenus totaux,
+     * ventes du mois courant, total retire et parametres de retrait.
      */
+    @Transactional(readOnly = true)
+    public Map<String, Object> getWalletSummary(Artist artist) {
+        Wallet wallet = getWalletForArtist(artist);
+        List<WalletTransaction> txs = transactionRepository.findByWalletIdOrderByCreatedAtDesc(wallet.getId());
+
+        YearMonth currentMonth = YearMonth.now();
+        BigDecimal totalRevenue = BigDecimal.ZERO;
+        BigDecimal monthlyRevenue = BigDecimal.ZERO;
+        BigDecimal totalWithdrawn = BigDecimal.ZERO;
+
+        for (WalletTransaction tx : txs) {
+            if (tx.getType() == WalletTransactionType.SALE && tx.getAmount() != null) {
+                totalRevenue = totalRevenue.add(tx.getAmount());
+                if (tx.getCreatedAt() != null && YearMonth.from(tx.getCreatedAt()).equals(currentMonth)) {
+                    monthlyRevenue = monthlyRevenue.add(tx.getAmount());
+                }
+            } else if (tx.getType() == WalletTransactionType.WITHDRAWAL && tx.getAmount() != null) {
+                totalWithdrawn = totalWithdrawn.add(tx.getAmount().abs());
+            }
+        }
+
+        Map<String, Object> summary = new java.util.HashMap<>();
+        summary.put("walletId", wallet.getId());
+        summary.put("balance", wallet.getBalance());
+        summary.put("currency", wallet.getCurrency());
+        summary.put("totalRevenue", totalRevenue);
+        summary.put("monthlyRevenue", monthlyRevenue);
+        summary.put("totalWithdrawn", totalWithdrawn);
+        summary.put("transactionsCount", txs.size());
+        summary.put("blockchainWalletId", wallet.getBlockchainWalletId());
+        summary.put("blockchainFingerprint", wallet.getBlockchainFingerprint());
+        summary.put("kernelWalletId", wallet.getKernelWalletId());
+        summary.put("payoutPhone", artist.getPayoutPhone());
+        summary.put("payoutNetwork", artist.getPayoutNetwork());
+        summary.put("lastUpdatedAt", wallet.getLastUpdatedAt());
+        return summary;
+    }
+
+    public List<Wallet> getAllWallets() {
+        return walletRepository.findAll();
+    }
+
     private record AnchorCommand(
             UUID transactionId,
             String transactionType,
@@ -135,16 +251,6 @@ public class WalletService {
             String privateKey
     ) {}
 
-    /**
-     * Programme l'ancrage blockchain <strong>apres le commit</strong>.
-     * <p>
-     * Ancrer pendant la transaction avait deux defauts : un aller-retour reseau
-     * tenait une connexion DB ouverte, et surtout un rollback ulterieur laissait
-     * sur la chaine une transaction correspondant a un mouvement annule en base
-     * (cas du retrait dans PayoutService). La chaine etant irreversible, elle ne
-     * doit refleter que des mouvements definitivement committes.
-     * </p>
-     */
     private void scheduleBlockchainAnchoring(Wallet wallet, WalletTransaction transaction) {
         if (wallet.getBlockchainWalletId() == null) {
             log.warn("Wallet has no blockchain wallet ID, skipping blockchain anchoring.");
@@ -206,8 +312,6 @@ public class WalletService {
 
             var txResponse = kernelWalletPort.submitTransaction(command, adminToken);
 
-            // Le commit a deja eu lieu : il faut une nouvelle transaction pour
-            // rattacher les references de chaine au mouvement.
             tenantTransactionExecutor.execute(() -> transactionRepository.findById(anchor.transactionId())
                     .ifPresent(tx -> {
                         tx.setBlockchainTxId(txResponse.id());
@@ -228,4 +332,3 @@ public class WalletService {
         return transactionRepository.findByWalletIdOrderByCreatedAtDesc(wallet.getId());
     }
 }
-

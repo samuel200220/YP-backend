@@ -1,11 +1,13 @@
 package com.yowpainter.modules.admin.infrastructure.adapter.in.web;
 
 import com.yowpainter.modules.admin.application.service.AdminService;
+import com.yowpainter.modules.admin.application.service.AdminGovernanceService;
 import com.yowpainter.modules.admin.application.service.AuditLogService;
 import com.yowpainter.modules.admin.infrastructure.adapter.in.web.dto.AuditLogResponse;
+import com.yowpainter.modules.admin.infrastructure.adapter.in.web.dto.BusinessActorGovernanceResponse;
+import com.yowpainter.modules.admin.infrastructure.adapter.in.web.dto.OrganizationGovernanceResponse;
 import com.yowpainter.modules.knowledge.infrastructure.adapter.in.web.dto.PageResponse;
 import com.yowpainter.modules.admin.application.service.ArtistApprovalService;
-import com.yowpainter.modules.admin.infrastructure.adapter.in.web.dto.ApproveArtistMfaResponse;
 import com.yowpainter.modules.admin.infrastructure.adapter.in.web.dto.ArtistApprovalResponse;
 import com.yowpainter.modules.artist.domain.port.out.ArtistRepositoryPort;
 import com.yowpainter.modules.auth.domain.model.AppUser;
@@ -34,6 +36,7 @@ import java.util.Optional;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -53,6 +56,7 @@ class AdminAndBlockchainControllerHttpTest {
 
     @Autowired MockMvc mockMvc;
     @MockitoBean AdminService adminService;
+    @MockitoBean AdminGovernanceService adminGovernanceService;
     @MockitoBean AuditLogService auditLogService;
     @MockitoBean ArtistApprovalService artistApprovalService;
     @MockitoBean ArtistRepositoryPort artistRepository;
@@ -73,11 +77,22 @@ class AdminAndBlockchainControllerHttpTest {
 
     @Test
     void adminEndpointsReturnDataAndMapServiceOutcomes() throws Exception {
+        BusinessActorGovernanceResponse businessActor = BusinessActorGovernanceResponse.builder()
+                .businessActorId(ID).name("Artist").governanceStatus("PENDING_REVIEW").build();
+        BusinessActorGovernanceResponse rejectedBusinessActor = BusinessActorGovernanceResponse.builder()
+                .businessActorId(ID).name("Artist").governanceStatus("REJECTED").build();
+        OrganizationGovernanceResponse organization = OrganizationGovernanceResponse.builder()
+                .organizationId(ID).shortName("Atelier").status("PENDING_REVIEW").build();
+        OrganizationGovernanceResponse rejectedOrganization = OrganizationGovernanceResponse.builder()
+                .organizationId(ID).shortName("Atelier").status("REJECTED").build();
+
         when(artistApprovalService.listPendingArtists()).thenReturn(List.of());
-        when(artistApprovalService.approveArtist(eq(ID), any())).thenReturn(
-                ApproveArtistMfaResponse.builder().status("MFA_REQUIRED").message("Check email").build());
-        when(artistApprovalService.confirmApproveArtist(eq(ID), any())).thenReturn(
-                ApproveArtistMfaResponse.builder().status("ACTIVE").message("Approved").build());
+        when(adminGovernanceService.listBusinessActors(null)).thenReturn(List.of(businessActor));
+        when(adminGovernanceService.approveBusinessActor(ID, null)).thenReturn(businessActor);
+        when(adminGovernanceService.rejectBusinessActor(ID, "incomplete")).thenReturn(rejectedBusinessActor);
+        when(adminGovernanceService.listOrganizations(null)).thenReturn(List.of(organization));
+        when(adminGovernanceService.approveOrganization(ID, null)).thenReturn(organization);
+        when(adminGovernanceService.rejectOrganization(ID, "incomplete")).thenReturn(rejectedOrganization);
         when(artistApprovalService.rejectArtist(eq(ID), any())).thenReturn(
                 ArtistApprovalResponse.builder().status("REJECTED").email("artist@example.test").build());
         when(adminService.getAllTenants()).thenReturn(List.of());
@@ -86,12 +101,22 @@ class AdminAndBlockchainControllerHttpTest {
 
         mockMvc.perform(get("/api/admin/artists/pending").with(admin()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$").isArray());
-        mockMvc.perform(post("/api/admin/artists/" + ID + "/approve").with(admin())
+        mockMvc.perform(get("/api/admin/business-actors").with(admin()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].businessActorId").value(ID.toString()));
+        mockMvc.perform(post("/api/admin/business-actors/" + ID + "/approve").with(admin())
                         .contentType(MediaType.APPLICATION_JSON).content("{}"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("MFA_REQUIRED"));
-        mockMvc.perform(post("/api/admin/artists/" + ID + "/approve/confirm").with(admin())
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"mfaCode\":\"123456\"}"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("ACTIVE"));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.governanceStatus").value("PENDING_REVIEW"));
+        mockMvc.perform(post("/api/admin/business-actors/" + ID + "/reject").with(admin())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"incomplete\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.governanceStatus").value("REJECTED"));
+        mockMvc.perform(get("/api/admin/organizations").with(admin()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].organizationId").value(ID.toString()));
+        mockMvc.perform(post("/api/admin/organizations/" + ID + "/approve").with(admin())
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("PENDING_REVIEW"));
+        mockMvc.perform(post("/api/admin/organizations/" + ID + "/reject").with(admin())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"incomplete\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("REJECTED"));
         mockMvc.perform(post("/api/admin/artists/" + ID + "/reject").with(admin())
                         .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"incomplete\"}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("REJECTED"));
@@ -101,6 +126,7 @@ class AdminAndBlockchainControllerHttpTest {
                 .andExpect(status().isOk());
         mockMvc.perform(get("/api/admin/users").with(admin()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$").isArray());
+        mockMvc.perform(delete("/api/admin/artists/" + ID).with(admin())).andExpect(status().isNoContent());
         mockMvc.perform(delete("/api/admin/users/" + ID).with(admin())).andExpect(status().isNoContent());
         mockMvc.perform(get("/api/admin/stats").with(admin()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.total_users").value(3));
@@ -116,10 +142,15 @@ class AdminAndBlockchainControllerHttpTest {
                 .andExpect(jsonPath("$.totalElements").value(1));
 
         // Les actions d'administration sont tracees dans le journal d'audit.
-        verify(auditLogService).record(any(), eq("ARTIST_APPROVED"), eq("ARTIST"), eq(ID), any());
-        verify(auditLogService).record(any(), eq("ARTIST_REJECTED"), eq("ARTIST"), eq(ID), any());
+        verify(adminGovernanceService).approveBusinessActor(ID, null);
+        verify(adminGovernanceService).rejectBusinessActor(ID, "incomplete");
+        verify(adminGovernanceService).approveOrganization(ID, null);
+        verify(adminGovernanceService).rejectOrganization(ID, "incomplete");
+        verify(adminService).deleteArtist(ID);
+        verify(auditLogService).record(any(), eq("ARTIST_REJECTED"), eq("ARTIST"), eq(ID), isNull());
+        verify(auditLogService).record(any(), eq("ARTIST_DELETED"), eq("ARTIST"), eq(ID), isNull());
         verify(auditLogService).record(any(), eq("TENANT_STATUS_CHANGED"), eq("ARTIST"), eq(ID), eq("SUSPENDED"));
-        verify(auditLogService).record(any(), eq("USER_DELETED"), eq("USER"), eq(ID), any());
+        verify(auditLogService).record(any(), eq("USER_DELETED"), eq("USER"), eq(ID), isNull());
         mockMvc.perform(get("/api/admin/me").with(admin()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.email").value("admin@example.test"))

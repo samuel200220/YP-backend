@@ -56,4 +56,15 @@ public class KernelPaymentOrderHttpAdapter implements KernelPaymentOrderPort {
                 organizationId
         );
     }
+
+    @Override
+    public java.util.List<KernelPaymentOrderResponseDto> listPaymentOrders(Integer limit, UUID organizationId) {
+        int resolvedLimit = limit != null && limit > 0 ? limit : 50;
+        return kernelHttpClient.getListWithQuery(
+                "/api/payments/orders",
+                java.util.Map.of("limit", String.valueOf(resolvedLimit)),
+                KernelPaymentOrderResponseDto.class,
+                organizationId
+        );
+    }
 }

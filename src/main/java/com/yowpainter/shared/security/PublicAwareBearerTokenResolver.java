@@ -26,11 +26,15 @@ public class PublicAwareBearerTokenResolver implements BearerTokenResolver {
         if ("OPTIONS".equalsIgnoreCase(request.getMethod())) {
             return true;
         }
-        if (!"GET".equalsIgnoreCase(request.getMethod())) {
-            return false;
-        }
         String path = request.getRequestURI();
         if (path == null) {
+            return false;
+        }
+        if ("POST".equalsIgnoreCase(request.getMethod())
+                && (path.equals("/api/payment/webhook") || path.equals("/api/payment/callback"))) {
+            return true;
+        }
+        if (!"GET".equalsIgnoreCase(request.getMethod())) {
             return false;
         }
         return path.startsWith("/api/auth/")

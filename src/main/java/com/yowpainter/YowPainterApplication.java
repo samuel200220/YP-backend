@@ -18,7 +18,10 @@ public class YowPainterApplication {
     private static void runLiquibaseMigrations() {
         String url = getConfigValue("SPRING_DATASOURCE_URL", null);
         if (url == null) {
-            String host = getConfigValue("PGHOST", "localhost");
+            String host = getConfigValue("PGHOST", null);
+            if (host == null) {
+                return;
+            }
             String port = getConfigValue("PGPORT", "5432");
             String databaseName = getConfigValue("PGDATABASE", "postgres");
             url = "jdbc:postgresql://" + host + ":" + port + "/" + databaseName;

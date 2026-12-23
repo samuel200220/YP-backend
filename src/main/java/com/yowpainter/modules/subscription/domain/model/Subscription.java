@@ -38,6 +38,13 @@ public class Subscription {
     @Builder.Default
     private boolean isActive = true;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "pending_plan")
+    private SubscriptionPlan pendingPlan;
+
+    @Column(name = "pending_reference_id")
+    private UUID pendingReferenceId;
+
     @CreationTimestamp
     @Column(name = "created_at")
     private LocalDateTime createdAt;

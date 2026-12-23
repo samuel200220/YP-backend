@@ -15,8 +15,6 @@ public interface KernelAdministrationPort {
 
     void provisionDefaultRolesForOrganization(UUID organizationId);
 
-    void grantOrganizationAdminRole(UUID userId, UUID organizationId);
-
     record AdministrativeRoleView(UUID id, String code, String name) {
     }
 }

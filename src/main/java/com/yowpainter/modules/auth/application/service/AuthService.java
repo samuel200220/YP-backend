@@ -27,7 +27,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.yowpainter.shared.tenant.TenantMigrationService;
-import com.yowpainter.shared.kernel.KernelStatusResolver;
 import com.yowpainter.shared.kernel.KernelOrganizationResolver;
 
 @Service
@@ -364,24 +363,13 @@ public class AuthService {
             artist.setTenantId(kernelProfile.tenantId());
         }
 
-        String newStatus;
-        if (artist.getOrganizationId() != null && artist.getKernelActorId() != null) {
-            newStatus = "ACTIVE";
-        } else {
-            newStatus = KernelStatusResolver.determineStatusFromKernel(
-                    loginResult.emailVerified(),
-                    loginResult.registrationStatus(),
-                    loginResult.accountStatus(),
-                    loginResult.organizations(),
-                    loginResult.actorId()
-            );
-        }
-        
+        String newStatus = resolveLoginStatus(artist, loginResult);
         newStatus = ArtistRegistrationStatus.guardActivation(
                 oldStatus, newStatus, kernelProperties.autoProvisionArtists());
         artist.setStatus(newStatus);
 
-        if ("ACTIVE".equalsIgnoreCase(newStatus) && !"ACTIVE".equalsIgnoreCase(oldStatus)) {
+        if (com.yowpainter.modules.artist.domain.model.ArtistRegistrationStatus.ACTIVE.equalsIgnoreCase(newStatus)
+                && !com.yowpainter.modules.artist.domain.model.ArtistRegistrationStatus.ACTIVE.equalsIgnoreCase(oldStatus)) {
             UUID orgId = artist.getOrganizationId();
             if (orgId != null) {
                 try {
@@ -391,9 +379,32 @@ public class AuthService {
                 }
             }
         }
-        
-        kernelArtistRegistrationService.provisionArtistIfPending(artist, loginResult);
+
         return artistRepository.save(artist);
+    }
+
+    /**
+     * Statut de l'artiste à la connexion. Les sous-états du provisioning
+     * ({@code BA_PENDING_APPROVAL}, {@code BA_APPROVED}, {@code ORG_PENDING_APPROVAL},
+     * {@code REJECTED}) sont pilotés par l'auto-service artiste et la gouvernance admin : on ne les
+     * écrase jamais ici. Sinon, si le contexte kernel porte déjà une organisation approuvée
+     * (org + business actor présents), l'espace est actif ; à défaut on resynchronise l'état
+     * e-mail depuis le kernel.
+     */
+    private String resolveLoginStatus(Artist artist, KernelAuthPort.KernelLoginResult loginResult) {
+        String s = artist.getStatus() == null ? "" : artist.getStatus().trim();
+        if (com.yowpainter.modules.artist.domain.model.ArtistRegistrationStatus.BA_PENDING_APPROVAL.equalsIgnoreCase(s)
+                || com.yowpainter.modules.artist.domain.model.ArtistRegistrationStatus.BA_APPROVED.equalsIgnoreCase(s)
+                || com.yowpainter.modules.artist.domain.model.ArtistRegistrationStatus.ORG_PENDING_APPROVAL.equalsIgnoreCase(s)
+                || com.yowpainter.modules.artist.domain.model.ArtistRegistrationStatus.REJECTED.equalsIgnoreCase(s)) {
+            return artist.getStatus();
+        }
+        if (artist.getOrganizationId() != null && artist.getKernelActorId() != null) {
+            return com.yowpainter.modules.artist.domain.model.ArtistRegistrationStatus.ACTIVE;
+        }
+        return Boolean.TRUE.equals(loginResult.emailVerified())
+                ? com.yowpainter.modules.artist.domain.model.ArtistRegistrationStatus.EMAIL_VERIFIED
+                : com.yowpainter.modules.artist.domain.model.ArtistRegistrationStatus.PENDING_EMAIL;
     }
 
     private KernelAuthPort.KernelUserProfile fetchKernelProfile(KernelAuthPort.KernelLoginResult loginResult) {

@@ -1,22 +1,30 @@
 package com.yowpainter.modules.payment.infrastructure.adapter.in.web;
 
+import com.yowpainter.modules.auth.domain.model.AppUser;
+import com.yowpainter.modules.auth.domain.model.UserRole;
 import com.yowpainter.modules.payment.application.service.PaymentService;
 import com.yowpainter.modules.payment.infrastructure.adapter.in.web.dto.PaymentResponse;
 import com.yowpainter.modules.shop.domain.model.PaymentStatus;
+import com.yowpainter.shared.kernel.adapter.dto.KernelCheckoutSessionDtos.WebhookPayload;
 import com.yowpainter.shared.security.AuthenticatedUserResolver;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.http.ResponseEntity;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -29,6 +37,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class PaymentControllerTest {
 
     @Autowired private MockMvc mockMvc;
+    @Autowired private PaymentController paymentController;
     @MockitoBean private PaymentService paymentService;
     @MockitoBean private AuthenticatedUserResolver userResolver;
 
@@ -93,5 +102,71 @@ class PaymentControllerTest {
         mockMvc.perform(post("/api/payment/callback").contentType("application/json")
                         .content("{\"status\":\"SUCCESSFUL\",\"reference\":\"kernel-id\",\"external_reference\":\"order-id\"}"))
                 .andExpect(status().isOk()).andExpect(content().string("Received"));
+    }
+
+    @Test
+    void checkoutWebhookDelegatesToPaymentServiceAndReturnsResolvedStatus() {
+        UUID sessionId = UUID.randomUUID();
+        WebhookPayload payload = new WebhookPayload(
+                "checkout.session.paid", sessionId, "PAID", "yowpainter-order-123", Instant.now());
+        when(paymentService.handleCheckoutWebhook(payload)).thenReturn(PaymentStatus.SUCCEEDED);
+
+        ResponseEntity<Map<String, String>> response = paymentController.handleCheckoutWebhook(payload);
+
+        assertThat(response.getStatusCode().value()).isEqualTo(200);
+        assertThat(response.getBody()).containsEntry("received", "true").containsEntry("status", "SUCCEEDED");
+        verify(paymentService).handleCheckoutWebhook(payload);
+    }
+
+    @Test
+    void paymentCallbackWithCheckoutSessionFormatDelegatesToCheckoutWebhook() {
+        UUID sessionId = UUID.randomUUID();
+        Map<String, Object> payload = Map.of(
+                "event", "checkout.session.cancelled",
+                "sessionId", sessionId.toString(),
+                "status", "CANCELLED",
+                "reference", "yowpainter-order-456"
+        );
+        when(paymentService.handleCheckoutWebhook(any())).thenReturn(PaymentStatus.CANCELLED);
+
+        ResponseEntity<String> response = paymentController.handlePaymentCallback(payload);
+
+        assertThat(response.getStatusCode().value()).isEqualTo(200);
+        ArgumentCaptor<WebhookPayload> captor = ArgumentCaptor.forClass(WebhookPayload.class);
+        verify(paymentService).handleCheckoutWebhook(captor.capture());
+        assertThat(captor.getValue().sessionId()).isEqualTo(sessionId);
+        assertThat(captor.getValue().event()).isEqualTo("checkout.session.cancelled");
+    }
+
+    @Test
+    void checkoutSessionStatusReturnsVerifiedSessionDetails() {
+        UUID sessionId = UUID.randomUUID();
+        UUID referenceId = UUID.randomUUID();
+        UUID userId = UUID.randomUUID();
+        Authentication authentication = mock(Authentication.class);
+        AppUser buyer = AppUser.builder().email("buyer@example.com").role(UserRole.ROLE_BUYER).build();
+        buyer.setId(userId);
+        when(userResolver.requireUser(authentication)).thenReturn(buyer);
+        when(paymentService.refreshAndProcessBySessionId(sessionId, userId)).thenReturn(PaymentStatus.SUCCEEDED);
+        when(paymentService.getPaymentDetailsBySessionId(sessionId, userId, false))
+                .thenReturn(PaymentResponse.builder()
+                        .id(UUID.randomUUID())
+                        .referenceId(referenceId)
+                        .referenceType("ORDER")
+                        .checkoutSessionId(sessionId)
+                        .checkoutUrl("https://kernel-core.yowyob.com/pay/checkout/" + sessionId)
+                        .status(PaymentStatus.SUCCEEDED)
+                        .build());
+
+        ResponseEntity<Map<String, String>> response =
+                paymentController.getCheckoutSessionStatus(sessionId, authentication);
+
+        assertThat(response.getStatusCode().value()).isEqualTo(200);
+        assertThat(response.getBody())
+                .containsEntry("referenceId", referenceId.toString())
+                .containsEntry("sessionId", sessionId.toString())
+                .containsEntry("status", "SUCCEEDED")
+                .containsEntry("referenceType", "ORDER")
+                .containsEntry("checkoutUrl", "https://kernel-core.yowyob.com/pay/checkout/" + sessionId);
     }
 }

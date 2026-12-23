@@ -95,38 +95,6 @@ public class KernelAdministrationHttpAdapter implements KernelAdministrationPort
         );
     }
 
-    @Override
-    public void grantOrganizationAdminRole(UUID userId, UUID organizationId) {
-        try {
-            provisionDefaultRolesForOrganization(organizationId);
-        } catch (Exception ex) {
-            log.warn("Provision des roles organisation kernel ignoree: {}", ex.getMessage());
-        }
-
-        UUID organizationAdminRoleId = listRolesForOrganization(organizationId).stream()
-                .filter(role -> ORGANIZATION_ADMIN_ROLE.equalsIgnoreCase(role.code()))
-                .map(AdministrativeRoleView::id)
-                .findFirst()
-                .orElseThrow(() -> new IllegalStateException(
-                        "Role " + ORGANIZATION_ADMIN_ROLE + " introuvable pour l'organisation " + organizationId + "."
-                ));
-
-        assignRole(userId, organizationAdminRoleId, organizationId, ORGANIZATION_SCOPE, adminToken());
-    }
-
-    private List<AdministrativeRoleView> listRolesForOrganization(UUID organizationId) {
-        String adminToken = bootstrapAdminSession.requireAccessToken();
-        return kernelHttpClient.getListWithQuery(
-                "/api/administration/roles",
-                Map.of(),
-                KernelAdministrativeRoleResponseDto.class,
-                organizationId,
-                adminToken
-        ).stream()
-                .map(dto -> new AdministrativeRoleView(dto.id(), dto.code(), dto.name()))
-                .toList();
-    }
-
     private void assignRole(UUID userId, UUID roleId, UUID organizationId, String scope, String adminToken) {
         kernelHttpClient.postVoid(
                 "/api/administration/users/" + userId + "/roles",

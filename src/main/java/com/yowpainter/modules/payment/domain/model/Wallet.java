@@ -51,4 +51,7 @@ public class Wallet {
     @Column(name = "blockchain_fingerprint")
     private String blockchainFingerprint;
 
+    @Column(name = "kernel_wallet_id")
+    private UUID kernelWalletId;
+
 }

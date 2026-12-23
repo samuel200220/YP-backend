@@ -1,19 +1,18 @@
-# YowPainter : journal des modifications et guide pour les agents
+# YowPainter backend : journal des modifications et guide pour les agents
 
-Couvre les deux dépôts : `YP-backend` (ce dossier) et `../YP-Frontend`.
-Base de départ : backend `8ed20dd`, frontend `faff324`, branche `feat/migration-atelier`.
+Documentation spécifique au dépôt backend `YP-backend`.
+Base de départ : `8ed20dd`, branche `feat/migration-atelier`.
 **Rien de ce qui suit n'est commité** à la date du 2026-12-14.
 
 ## Repères
 
 | Sujet | Valeur |
 |---|---|
-| Frontend | http://localhost:3000 (Next.js 16) |
 | Backend | http://localhost:8090 (Spring Boot 4, Java) |
 | Faux kernel | http://localhost:8080 (`kernel-stub/server.js`) |
 | Base / Redis | conteneurs `yowpainter_postgres`, `yowpainter_redis` |
 | Démarrer / arrêter | `bash scripts/demarrer.sh` / `bash scripts/arreter.sh` |
-| Tests | `mvn test` (backend), `npx tsc --noEmit -p .` (frontend) |
+| Tests | `mvn test` |
 
 Comptes de démonstration **locaux uniquement** :
 
@@ -210,3 +209,74 @@ Comptes de démonstration **locaux uniquement** :
 - Devoir `MIX` : le premier pigment de `colors` doit être dosé plus que les autres.
   Devoir `DRAWING` ou `LINE` : `colors` contient les noms des pigments du mélangeur à utiliser.
   Devoir `LINE` : les traits ne doivent pas se croiser (ils compteraient pour un seul).
+
+## 2026-12-23
+
+### Résolution de la fusion backend
+- Résolution des conflits de `origin/feature/comments-Tagatsing` dans
+  `feat/migration-atelier`.
+- Conservation du nouveau parcours KSM : inscription sans provisioning
+  immédiat, statuts de provisioning préservés à la connexion, gouvernance des
+  Business Actors puis des organisations.
+- Conservation de la suppression définitive des peintres dans
+  `AdminService.deleteArtist` et `DELETE /api/admin/artists/{id}`, avec
+  journalisation d'audit. L'ancien endpoint d'approbation MFA n'est pas rétabli.
+- Paiement de commande : conservation du checkout Yowyob, avec vérification de
+  propriété et statut `PENDING_PAYMENT` avant d'initier le paiement.
+- Fusion des tests de callback historique et des tests de checkout-session.
+- Nettoyage de `.env.example` : identifiants sensibles remplacés par des champs
+  à renseigner; la documentation renvoie désormais vers `.env.local`.
+
+### Validations
+- Aucun marqueur de conflit ni entrée non fusionnée ne subsiste.
+- `git diff --cached --check` passe sur les fichiers résolus.
+- `AdminAndBlockchainControllerHttpTest` a été adapté au flux KSM (gouvernance des
+  Business Actors et organisations) et vérifie aussi la suppression auditée des
+  peintres; les attentes sur l'ancien parcours MFA ont été retirées. La recherche
+  dans `src/` ne trouve plus de références à ses DTOs ou endpoints supprimés.
+- `mvn test` non exécuté : le backend écoute encore sur le port 8090, et les
+  règles du dépôt interdisent de lancer Maven tant que le serveur tourne.
+
+### Points restant à traiter
+- Après arrêt du backend, exécuter `mvn test`, notamment les tests
+  `ArtistRegistrationStatusTest` et `PaymentControllerTest`.
+
+### Fichiers concernés
+- `.env.example`, `.gitignore`, `render.yaml`
+- `docs/CONFIGURATION_KERNEL_YOWPAINTER.md`
+- `src/main/java/com/yowpainter/YowPainterApplication.java`
+- `src/main/java/com/yowpainter/modules/admin/application/service/AdminService.java`
+- `src/main/java/com/yowpainter/modules/admin/application/service/ArtistApprovalService.java`
+- `src/main/java/com/yowpainter/modules/admin/infrastructure/adapter/in/web/AdminController.java`
+- `src/main/java/com/yowpainter/modules/artist/domain/model/ArtistRegistrationStatus.java`
+- `src/main/java/com/yowpainter/modules/auth/application/service/AuthService.java`
+- `src/main/java/com/yowpainter/modules/auth/application/service/KernelArtistRegistrationService.java`
+- `src/main/java/com/yowpainter/modules/auth/application/service/KernelAuthMapper.java`
+- `src/main/java/com/yowpainter/modules/auth/infrastructure/adapter/in/web/dto/RegisterRequest.java`
+- `src/main/java/com/yowpainter/modules/shop/application/service/KernelCommerceService.java`
+- `src/main/java/com/yowpainter/modules/shop/infrastructure/adapter/in/web/ShopController.java`
+- `src/test/java/com/yowpainter/modules/artist/domain/model/ArtistRegistrationStatusTest.java`
+- `src/test/java/com/yowpainter/modules/admin/infrastructure/adapter/in/web/AdminAndBlockchainControllerHttpTest.java`
+- `src/test/java/com/yowpainter/modules/payment/infrastructure/adapter/in/web/PaymentControllerTest.java`
+- `.agents.md`
+
+## 2026-12-23 — Organisation du dossier agents
+
+### Tâches réalisées
+- Déplacement de ce journal de `.agents.md` vers `.agents/README.md`.
+- Suppression de la référence au dépôt frontend dans les repères généraux.
+
+### Décisions et résultats
+- La documentation backend est directement dans `.agents/`, sans sous-dossier
+  `backend/` ou `frontend/`.
+
+### Validations effectuées
+- Vérification des chemins et de l'arborescence des deux dépôts.
+- Aucune validation de code requise : cette intervention ne modifie que la
+  documentation.
+
+### Points restant à traiter
+- Aucun.
+
+### Fichiers concernés
+- `.agents/README.md`
