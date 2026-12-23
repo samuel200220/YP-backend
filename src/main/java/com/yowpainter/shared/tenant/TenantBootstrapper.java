@@ -32,6 +32,7 @@ public class TenantBootstrapper implements ApplicationRunner {
             log.info("Multi-tenant schema migrations initialization completed.");
         } catch (Exception e) {
             log.error("Error during tenant schema bootstrapping", e);
+            throw new IllegalStateException("Tenant schema bootstrapping failed", e);
         }
     }
 }

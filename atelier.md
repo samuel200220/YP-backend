@@ -44,9 +44,15 @@ peintres » (`KSM_KERNEL_AUTO_PROVISION_ARTISTS=false`).
 8 peintres célèbres en attente de validation, mot de passe `PainterLocal123!`.
 Comptes de démonstration locaux uniquement.
 
-Pour remplir la plateforme (50 fiches, roadmaps, boutique, œuvres, soirées, actualités et un
-compte collectionneur), plateforme lancée et seed SQL appliqué :
-`python3 scripts/seed-contenu.py` (Pillow requis). Collectionneur :
+Pour remplir la plateforme (fiches, roadmaps, boutique, œuvres, soirées,
+actualités et un compte collectionneur), la plateforme et le seed SQL doivent
+être prêts. Le contenu pédagogique référence notamment Léonard de Vinci :
+si son profil local n'existe pas encore, lancez d'abord
+`node scripts/seed-pending-painters.mjs` (kernel-stub et backend démarrés).
+Si l'auto-provisionnement des artistes est désactivé, approuvez les peintres
+nécessaires dans l'administration avant de charger leurs œuvres.
+
+Lancez ensuite `python3 scripts/seed-contenu.py` (Pillow requis). Collectionneur :
 `collectionneur@yowpainter.test` / `CollecLocal123!`.
 
 ## Prérequis

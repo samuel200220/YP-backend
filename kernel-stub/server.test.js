@@ -20,6 +20,8 @@ let stubConfig;
 let baseUrl;
 let painterToken;
 let organizationId;
+let stateDirectory;
+let stateFile;
 
 test("accepts the first duplicate Kernel credentials used by the backend env loader", () => {
   const backendDir = fs.mkdtempSync(path.join(os.tmpdir(), "kernel-stub-env-"));
@@ -70,6 +72,8 @@ async function responseData(response) {
 }
 
 before(async () => {
+  stateDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "kernel-stub-ratings-"));
+  stateFile = path.join(stateDirectory, "state.json");
   const instance = createKernelStubServer({
     KERNEL_STUB_PORT: "0",
     KERNEL_CLIENT_ID: "test-client",
@@ -78,7 +82,7 @@ before(async () => {
     KERNEL_BOOTSTRAP_CLIENT_ID: "test-client",
     KERNEL_BOOTSTRAP_API_KEY: "test-api-key",
     KERNEL_STUB_ADMIN_TOKEN: "test-admin-token",
-    KERNEL_STUB_STATE_FILE: "",
+    KERNEL_STUB_STATE_FILE: stateFile,
     KERNEL_STUB_ACCEPTED_CLIENTS: JSON.stringify([{
       clientId: "dev-platform-backend",
       apiKey: "dev-api-key",
@@ -94,6 +98,7 @@ before(async () => {
 
 after(async () => {
   if (server) await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+  if (stateDirectory) fs.rmSync(stateDirectory, { recursive: true, force: true });
 });
 
 test("seeds idempotently and supports the Kernel auth, commerce, billing and utility contracts", async () => {
@@ -191,6 +196,13 @@ test("seeds idempotently and supports the Kernel auth, commerce, billing and uti
   const adminSession = await responseData(adminLogin);
   const adminHeaders = { authorization: `Bearer ${adminSession.accessToken}` };
 
+  const anonymousGovernance = await request("/api/administration/governance/business-actors");
+  assert.equal(anonymousGovernance.status, 401);
+  const painterGovernance = await request("/api/administration/governance/business-actors", {
+    headers: { authorization: `Bearer ${newSession.accessToken}` },
+  });
+  assert.equal(painterGovernance.status, 403);
+
   const actor = await request("/api/actors/onboarding", {
     method: "POST",
     headers: { authorization: `Bearer ${newSession.accessToken}` },
@@ -199,6 +211,33 @@ test("seeds idempotently and supports the Kernel auth, commerce, billing and uti
   assert.ok((await responseData(actor)).actorId);
 
   const organizationIdForSignup = newSession.organizations[0].organizationId;
+  const pendingActors = await request("/api/administration/governance/business-actors?status=PENDING_REVIEW", {
+    headers: adminHeaders,
+  });
+  const pendingActorData = await responseData(pendingActors);
+  assert.ok(pendingActorData.some((item) => item.id === newSession.actorId));
+  const approvedActor = await request(`/api/administration/governance/business-actors/${newSession.actorId}`, {
+    method: "POST",
+    headers: adminHeaders,
+    body: JSON.stringify({ action: "APPROVE", reason: "local test" }),
+  });
+  assert.equal((await responseData(approvedActor)).governanceStatus, "APPROVED");
+
+  const pendingOrganizations = await request("/api/administration/governance/organizations?status=PENDING_REVIEW", {
+    headers: adminHeaders,
+  });
+  assert.ok((await responseData(pendingOrganizations))
+    .some((item) => item.id === organizationIdForSignup));
+  const governedOrganization = await request(
+    `/api/administration/governance/organizations/${organizationIdForSignup}`,
+    {
+      method: "POST",
+      headers: adminHeaders,
+      body: JSON.stringify({ action: "APPROVE", reason: "local test" }),
+    },
+  );
+  assert.equal((await responseData(governedOrganization)).status, "APPROVED");
+
   const approvedOrganization = await request(`/api/organizations/${organizationIdForSignup}/approve`, {
     method: "POST",
     headers: adminHeaders,
@@ -257,6 +296,19 @@ test("seeds idempotently and supports the Kernel auth, commerce, billing and uti
     }),
   });
   const createdProduct = await responseData(product);
+  const duplicateProduct = await request("/api/products", {
+    method: "POST",
+    headers: { authorization: `Bearer ${painterToken}`, "x-organization-id": organizationId },
+    body: JSON.stringify({
+      organizationId,
+      sku: "TEST-ART-1",
+      name: "Test artwork",
+      unitPrice: 125,
+      currency: "XAF",
+      status: "ACTIVE",
+    }),
+  });
+  assert.equal((await responseData(duplicateProduct)).id, createdProduct.id);
   const products = await request(`/api/products?organizationId=${organizationId}`, {
     headers: { authorization: `Bearer ${painterToken}` },
   });
@@ -358,6 +410,64 @@ test("seeds idempotently and supports the Kernel auth, commerce, billing and uti
     headers: { authorization: `Bearer ${painterToken}` },
   });
   assert.equal((await deliveries.json()).length, 1);
+
+  const applicationId = "7e5c9a10-0000-4000-8000-000000000001";
+  const like = await request(
+    `/api/v1/ratings/like-or-dislike?userId=${newSession.userId}&entityId=${applicationId}&entityType=APPLICATION&isLike=true`,
+    { method: "POST", headers: { authorization: `Bearer ${newSession.accessToken}` } },
+  );
+  assert.equal(like.status, 200);
+  const hasLiked = await request(
+    `/api/v1/ratings/hasLiked?userId=${newSession.userId}&entityId=${applicationId}`,
+    { headers: { authorization: `Bearer ${newSession.accessToken}` } },
+  );
+  assert.equal(await hasLiked.json(), true);
+  const likes = await request(`/api/v1/ratings/totalLikes?entityId=${applicationId}`);
+  assert.equal(await likes.json(), 1);
+
+  const rating = await request(
+    `/api/v1/ratings/rate-application?userId=${newSession.userId}&entityId=${applicationId}&entityType=APPLICATION&score=5&feedback=Great`,
+    { method: "POST", headers: { authorization: `Bearer ${newSession.accessToken}` } },
+  );
+  assert.equal(rating.status, 200);
+  const updatedRating = await request(
+    `/api/v1/ratings/rate-application?userId=${newSession.userId}&entityId=${applicationId}&entityType=APPLICATION&score=3&feedback=Updated`,
+    { method: "POST", headers: { authorization: `Bearer ${newSession.accessToken}` } },
+  );
+  assert.equal(updatedRating.status, 200);
+  const storedScores = JSON.parse(fs.readFileSync(stateFile, "utf8")).ratings
+    .filter((item) => item.kind === "score");
+  assert.equal(storedScores.length, 1);
+  assert.equal(storedScores[0].score, 3);
+  assert.equal(storedScores[0].feedback, "Updated");
+  const comment = await request("/api/v1/ratings/comments", {
+    method: "POST",
+    headers: { authorization: `Bearer ${newSession.accessToken}` },
+    body: JSON.stringify({
+      content: "Local test testimonial",
+      commentByUser: newSession.userId,
+      commentByName: "Test Artist",
+      entityId: applicationId,
+      entityType: "APPLICATION",
+    }),
+  });
+  const createdComment = await comment.json();
+  assert.equal(comment.status, 201);
+  assert.equal(createdComment.content, "Local test testimonial");
+  const comments = await request(`/api/v1/ratings/comments/by-entityId?entityId=${applicationId}`);
+  assert.equal((await comments.json()).length, 1);
+  const reply = await request(`/api/v1/ratings/comment_replies/${createdComment.id}`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${newSession.accessToken}` },
+    body: JSON.stringify({
+      content: "Local test reply",
+      replyByUserId: newSession.userId,
+      replyByName: "Test Artist",
+    }),
+  });
+  assert.equal(reply.status, 201);
+  const replies = await request(`/api/v1/ratings/comment_replies/${createdComment.id}`);
+  assert.equal((await replies.json())[0].content, "Local test reply");
 });
 
 test("persists seeded Kernel identities across stub restarts", async () => {

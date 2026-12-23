@@ -4,8 +4,7 @@ import com.yowpainter.modules.artist.domain.model.Artist;
 import com.yowpainter.modules.auth.domain.model.AppUser;
 import com.yowpainter.modules.auth.domain.model.UserRole;
 import com.yowpainter.modules.shop.application.service.InvoiceService;
-import com.yowpainter.modules.shop.domain.model.Invoice;
-import com.yowpainter.modules.shop.domain.model.Order;
+import com.yowpainter.modules.shop.infrastructure.adapter.in.web.dto.InvoiceResponse;
 import com.yowpainter.shared.security.AuthenticatedUserResolver;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -41,10 +40,10 @@ class InvoiceControllerTest {
         UUID buyerId = UUID.randomUUID();
         UUID invoiceId = UUID.randomUUID();
         AppUser buyer = AppUser.builder().id(buyerId).role(UserRole.ROLE_BUYER).build();
-        Invoice invoice = invoice(invoiceId, buyerId, UUID.randomUUID());
+        InvoiceResponse invoice = invoice(invoiceId, buyerId, UUID.randomUUID());
         when(userResolver.requireUser(any())).thenReturn(buyer);
         when(invoiceService.getInvoicesForBuyer(buyerId)).thenReturn(List.of(invoice));
-        when(invoiceService.getInvoice(invoiceId)).thenReturn(Optional.of(invoice));
+        when(invoiceService.getInvoiceAcrossTenants(invoiceId)).thenReturn(Optional.of(invoice));
 
         mockMvc.perform(get("/api/invoices/my-purchases")
                         .with(SecurityMockMvcRequestPostProcessors.user("buyer").roles("BUYER"))).andExpect(status().isOk())
@@ -54,7 +53,7 @@ class InvoiceControllerTest {
                 .andExpect(jsonPath("$.invoiceNumber").value("INV-2026-001"));
 
         verify(invoiceService).getInvoicesForBuyer(buyerId);
-        verify(invoiceService).getInvoice(invoiceId);
+        verify(invoiceService).getInvoiceAcrossTenants(invoiceId);
     }
 
     @Test
@@ -64,7 +63,8 @@ class InvoiceControllerTest {
         UUID invoiceId = UUID.randomUUID();
         when(userResolver.requireUser(any())).thenReturn(
                 AppUser.builder().id(buyerId).role(UserRole.ROLE_BUYER).build());
-        when(invoiceService.getInvoice(invoiceId)).thenReturn(Optional.of(invoice(invoiceId, UUID.randomUUID(), UUID.randomUUID())));
+        when(invoiceService.getInvoiceAcrossTenants(invoiceId))
+                .thenReturn(Optional.of(invoice(invoiceId, UUID.randomUUID(), UUID.randomUUID())));
 
         mockMvc.perform(get("/api/invoices/" + invoiceId)
                 .with(SecurityMockMvcRequestPostProcessors.user("buyer").roles("BUYER"))).andExpect(status().isForbidden());
@@ -76,12 +76,13 @@ class InvoiceControllerTest {
         UUID organizationId = UUID.randomUUID();
         UUID invoiceId = UUID.randomUUID();
         Artist artist = Artist.builder().organizationId(organizationId).build();
+        UUID artistId = UUID.randomUUID();
         when(userResolver.requireArtist(any())).thenReturn(artist);
         when(userResolver.requireUser(any())).thenReturn(
-                AppUser.builder().role(UserRole.ROLE_ARTIST).build());
-        Invoice invoice = invoice(invoiceId, UUID.randomUUID(), organizationId);
+                AppUser.builder().id(artistId).role(UserRole.ROLE_ARTIST).build());
+        InvoiceResponse invoice = invoice(invoiceId, UUID.randomUUID(), organizationId);
         when(invoiceService.getInvoicesForArtist(artist)).thenReturn(List.of(invoice));
-        when(invoiceService.getInvoice(invoiceId)).thenReturn(Optional.of(invoice));
+        when(invoiceService.getInvoiceAcrossTenants(invoiceId)).thenReturn(Optional.of(invoice));
 
         mockMvc.perform(get("/api/invoices/my-sales")
                         .with(SecurityMockMvcRequestPostProcessors.user("artist").roles("ARTIST"))).andExpect(status().isOk())
@@ -99,19 +100,37 @@ class InvoiceControllerTest {
     }
 
     @Test
-    void pdfDownloadIsPublicAndReturnsAnInvoicePdf() throws Exception {
+    void pdfDownloadReturnsAnInvoicePdf() throws Exception {
+        UUID buyerId = UUID.randomUUID();
+        when(userResolver.requireUser(any())).thenReturn(
+                AppUser.builder().id(buyerId).role(UserRole.ROLE_BUYER).build());
+        when(invoiceService.getInvoiceByNumberAcrossTenants("INV-42"))
+                .thenReturn(Optional.of(invoice(UUID.randomUUID(), buyerId, UUID.randomUUID(), "INV-42")));
+
         mockMvc.perform(get("/api/invoices/INV-42/pdf")
                         .with(SecurityMockMvcRequestPostProcessors.user("buyer").roles("BUYER")))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Content-Type", "application/pdf"))
                 .andExpect(header().string("Content-Disposition", "attachment; filename=INV-42.pdf"))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("%PDF-1.4")))
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("FACTURE YOWPAINTER: INV-42")));
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("YOWPAINTER - FACTURE OFFICIELLE")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("INV-42")));
     }
 
-    private Invoice invoice(UUID invoiceId, UUID buyerId, UUID organizationId) {
-        Order order = Order.builder().buyerId(buyerId).organizationId(organizationId).build();
-        return Invoice.builder().id(invoiceId).order(order).invoiceNumber("INV-2026-001")
-                .amount(new BigDecimal("35.00")).status("PAID").build();
+    private InvoiceResponse invoice(UUID invoiceId, UUID buyerId, UUID organizationId) {
+        return invoice(invoiceId, buyerId, organizationId, "INV-2026-001");
+    }
+
+    private InvoiceResponse invoice(UUID invoiceId, UUID buyerId, UUID organizationId, String invoiceNumber) {
+        return InvoiceResponse.builder()
+                .id(invoiceId)
+                .orderId(invoiceId)
+                .order(new InvoiceResponse.OrderRef(invoiceId, buyerId, organizationId))
+                .invoiceNumber(invoiceNumber)
+                .amount(new BigDecimal("35.00"))
+                .currency("XAF")
+                .status("PAID")
+                .organizationId(organizationId)
+                .build();
     }
 }

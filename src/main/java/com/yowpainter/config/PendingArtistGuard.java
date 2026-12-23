@@ -31,7 +31,9 @@ public class PendingArtistGuard implements WebMvcConfigurer, HandlerInterceptor 
                 .addPathPatterns("/api/**")
                 // Connexion, contenus publics et photo de profil choisie a l'inscription.
                 .excludePathPatterns("/api/auth/**", "/api/public/**", "/api/v1/public/**",
-                        "/api/me/profile-picture", "/api/payment/callback");
+                        "/api/me/profile-picture", "/api/payment/callback",
+                        "/api/artist/provisioning/business-actor",
+                        "/api/artist/provisioning/organization");
     }
 
     @Override

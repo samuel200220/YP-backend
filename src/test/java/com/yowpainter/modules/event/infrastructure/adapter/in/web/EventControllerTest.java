@@ -2,6 +2,9 @@ package com.yowpainter.modules.event.infrastructure.adapter.in.web;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.yowpainter.modules.artist.domain.model.Artist;
+import com.yowpainter.modules.artist.domain.model.ArtistRegistrationStatus;
+import com.yowpainter.modules.artist.domain.port.out.ArtistRepositoryPort;
 import com.yowpainter.modules.auth.domain.model.UserRole;
 import com.yowpainter.modules.auth.infrastructure.adapter.in.web.dto.RegisterRequest;
 import com.yowpainter.modules.event.domain.model.EventType;
@@ -36,6 +39,7 @@ class EventControllerTest {
 
     @Autowired private MockMvc mockMvc;
     @Autowired private ObjectMapper objectMapper;
+    @Autowired private ArtistRepositoryPort artistRepository;
 
     private String artistSlug;
     private String artistToken;
@@ -187,7 +191,7 @@ class EventControllerTest {
                 .firstName("Test")
                 .lastName("User")
                 .email(email)
-                .password("Pass123")
+                .password("Pass123!Word")
                 .role(role)
                 .artistName(artistName)
                 .paintingInfo("Peinture a l'huile, portraits et paysages impressionnistes")
@@ -199,6 +203,12 @@ class EventControllerTest {
                 .andExpect(status().isCreated())
                 .andReturn();
         JsonNode response = objectMapper.readTree(result.getResponse().getContentAsString());
+        if (role == UserRole.ROLE_ARTIST) {
+            Artist artist = artistRepository.findByEmail(email).orElseThrow();
+            artist.setStatus(ArtistRegistrationStatus.ACTIVE);
+            artist.setOrganizationId(java.util.UUID.randomUUID());
+            artistRepository.save(artist);
+        }
         return "Bearer " + response.get("accessToken").asText();
     }
 

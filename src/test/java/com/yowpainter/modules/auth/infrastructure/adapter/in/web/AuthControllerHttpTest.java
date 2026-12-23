@@ -60,11 +60,11 @@ class AuthControllerHttpTest {
                 .andExpect(status().isBadRequest());
 
         mockMvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"firstName\":\"Admin\",\"lastName\":\"User\",\"email\":\"admin@example.test\",\"password\":\"secret\",\"role\":\"ROLE_ADMIN\"}"))
+                        .content("{\"firstName\":\"Admin\",\"lastName\":\"User\",\"email\":\"admin@example.test\",\"password\":\"Secret123!\",\"role\":\"ROLE_ADMIN\"}"))
                 .andExpect(status().isBadRequest());
 
         RegisterRequest request = RegisterRequest.builder().firstName("Buyer").lastName("One")
-                .email("buyer@example.test").password("Secret123").role(UserRole.ROLE_BUYER).build();
+                .email("buyer@example.test").password("Secret123!").role(UserRole.ROLE_BUYER).build();
         when(authService.register(any())).thenReturn(AuthResponse.builder().email(request.getEmail()).build());
         mockMvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
@@ -75,7 +75,7 @@ class AuthControllerHttpTest {
     @Test
     void registrationReportsAnUnreachableKernelAsServiceUnavailableWithAReadableMessage() throws Exception {
         RegisterRequest request = RegisterRequest.builder().firstName("Buyer").lastName("One")
-                .email("buyer@example.test").password("Secret123").role(UserRole.ROLE_BUYER).build();
+                .email("buyer@example.test").password("Secret123!").role(UserRole.ROLE_BUYER).build();
         when(authService.register(any())).thenThrow(new org.springframework.web.client.ResourceAccessException(
                 "I/O error on GET request for \"http://localhost:8080/api/auth/discover-sign-up-contexts\": Connection refused"));
 

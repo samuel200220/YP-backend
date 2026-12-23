@@ -61,7 +61,8 @@ class SubscriptionControllerHttpTest {
         when(subscriptionService.getSubscriptionForArtist("artist@example.test")).thenReturn(
                 Subscription.builder().artistId(UUID.fromString("44444444-4444-4444-4444-444444444444"))
                         .plan(SubscriptionPlan.PRO).isActive(true).build());
-        when(subscriptionService.initiateSubscriptionUpgrade("artist@example.test", SubscriptionPlan.ELITE, "+237600000000"))
+        when(subscriptionService.initiateSubscriptionUpgrade(
+                "artist@example.test", SubscriptionPlan.ELITE, "+237600000000", null, null))
                 .thenReturn(new PaymentInitiationResult(UUID.fromString("55555555-5555-5555-5555-555555555555"),
                         "order-1", "PENDING", "https://pay.example.test/checkout"));
 

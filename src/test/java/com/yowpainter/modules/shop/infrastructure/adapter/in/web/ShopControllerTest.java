@@ -98,7 +98,7 @@ class ShopControllerTest {
                 .status(OrderStatus.PENDING_PAYMENT).totalAmount(new BigDecimal("25.50")).build());
         when(shopService.getArtistSlugForOrder(orderId)).thenReturn("atelier");
         when(paymentService.initiatePayment(eq(orderId), eq("ORDER"), eq(new BigDecimal("25.50")),
-                eq("atelier"), eq("buyer@example.com"), eq("237600000001")))
+                eq("atelier"), eq("buyer@example.com"), anyList(), isNull(), isNull()))
                 .thenReturn(new PaymentInitiationResult(UUID.randomUUID(), "kernel-ref", "PENDING", "https://pay.test"));
         when(shopService.getMyPurchases("buyer@example.com")).thenReturn(List.of());
 
@@ -117,13 +117,13 @@ class ShopControllerTest {
                 .andExpect(jsonPath("$.redirectUrl").value("https://pay.test"));
         mockMvc.perform(post("/api/shop/orders/" + orderId + "/checkout")
                         .with(SecurityMockMvcRequestPostProcessors.user("buyer").roles("BUYER")))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isOk());
         mockMvc.perform(get("/api/shop/orders/my-purchases")
                         .with(SecurityMockMvcRequestPostProcessors.user("buyer").roles("BUYER")))
                 .andExpect(status().isOk());
 
-        verify(paymentService).initiatePayment(orderId, "ORDER", new BigDecimal("25.50"),
-                "atelier", "buyer@example.com", "237600000001");
+        verify(paymentService, times(2)).initiatePayment(eq(orderId), eq("ORDER"), eq(new BigDecimal("25.50")),
+                eq("atelier"), eq("buyer@example.com"), anyList(), isNull(), isNull());
     }
 
     @Test

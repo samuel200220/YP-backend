@@ -61,7 +61,8 @@ class WalletControllerTest {
         Artist artist = Artist.builder().build();
         when(userResolver.requireEmail(any())).thenReturn("artist@example.com");
         when(userResolver.requireArtist(any())).thenReturn(artist);
-        when(payoutService.requestPayout("artist@example.com", new BigDecimal("50.00"))).thenReturn("payout-123");
+        when(payoutService.executeWithdrawal("artist@example.com", new BigDecimal("50.00"),
+                null, "MOBILE_MONEY", null, null)).thenReturn("payout-123");
 
         mockMvc.perform(post("/api/wallet/withdraw").with(SecurityMockMvcRequestPostProcessors.user("artist").roles("ARTIST"))
                         .param("amount", "50.00"))
@@ -74,7 +75,8 @@ class WalletControllerTest {
                         .param("phoneNumber", "237600000001").param("network", "MTN"))
                 .andExpect(status().isOk());
 
-        verify(payoutService).requestPayout("artist@example.com", new BigDecimal("50.00"));
+        verify(payoutService).executeWithdrawal("artist@example.com", new BigDecimal("50.00"),
+                null, "MOBILE_MONEY", null, null);
         verify(artistRepository).save(artist);
         org.assertj.core.api.Assertions.assertThat(artist.getPayoutPhone()).isEqualTo("237600000001");
         org.assertj.core.api.Assertions.assertThat(artist.getPayoutNetwork()).isEqualTo("MTN");

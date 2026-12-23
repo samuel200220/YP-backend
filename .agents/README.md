@@ -280,3 +280,86 @@ Comptes de démonstration **locaux uniquement** :
 
 ### Fichiers concernés
 - `.agents/README.md`
+
+## 2026-12-23 — Test du backend fusionné
+
+### Tâches réalisées
+- Correction de l'import manquant de `KernelStatusResolver` dans `AuthService`.
+- Mise à jour des tests paiement et factures pour les types de statut et DTO
+  actuels.
+- Remplacement du backend voisin qui occupait le port 8090, avec l'accord de
+  l'utilisateur, afin de tester `YP-backend`.
+
+### Décisions et résultats
+- Le backend compilait après le correctif, mais `mvn test` termine avec
+  16 échecs et 4 erreurs sur 308 tests.
+- Le démarrage de `YP-backend` échoue au parsing Liquibase : le changelog
+  référence `V3__new_provisioning_pipeline.sql` et
+  `V4__add_kernel_payment_wallet.sql`, absents des ressources disponibles.
+- Le service précédent a été arrêté; le backend fusionné ne s'est pas lancé,
+  donc le port 8090 reste sans backend.
+
+### Validations effectuées
+- `mvn test` : compilation réussie après correctifs; suite en échec
+  (16 échecs, 4 erreurs).
+- Tentative de démarrage par `bash scripts/backend.sh` : échec avant ouverture
+  du port, sur la migration Liquibase absente.
+- Tests HTTP du frontend : pages testées en 200; les routes KSM et témoignages
+  404 sur l'ancien backend provenaient du dépôt voisin.
+
+### Points restant à traiter
+- Restaurer les deux migrations manquantes depuis leur source correcte; ne pas
+  inventer leur SQL, car elles peuvent modifier le schéma.
+- Corriger les échecs et erreurs de tests, puis relancer le backend et vérifier
+  l'intégration de bout en bout.
+
+### Fichiers concernés
+- `src/main/java/com/yowpainter/modules/auth/application/service/AuthService.java`
+- `src/test/java/com/yowpainter/modules/payment/infrastructure/adapter/in/web/PaymentControllerTest.java`
+- `src/test/java/com/yowpainter/modules/shop/infrastructure/adapter/in/web/InvoiceControllerTest.java`
+- `.agents/README.md`
+
+## 2026-12-23 — Restauration des migrations et reprise du backend
+
+### Tâches réalisées
+- Vérification de l'historique des références Liquibase : `V3` provient du
+  commit `270ea12`; `V4` et le tenant `V5` ont été référencés par `6bddd29`.
+  Aucun de ces commits ni aucune branche disponible ne contenait les fichiers SQL.
+- Création des trois migrations additives et idempotentes, déduites des entités
+  actuelles et des modifications du commit de paiement.
+- Démarrage du backend `YP-backend` sur le port 8090.
+
+### Décisions et résultats
+- Liquibase a exécuté les nouvelles migrations publiques et tenant sans erreur;
+  le backend répond désormais `UP`.
+- Le frontend et le backend fonctionnent, mais les appels de gouvernance KSM et
+  de témoignages échouent encore en 502 : le faux Kernel local ne propose pas
+  les routes demandées.
+- `mvn test` compile, mais reste en échec avec 16 échecs et 4 erreurs sur 308
+  tests.
+
+### Validations effectuées
+- Démarrage via `bash scripts/backend.sh` : réussi; migrations publiques et
+  tenant journalisées comme exécutées.
+- `/api/public/health` : 200; pages `/fr`, `/fr/atelier`, `/fr/admin` et
+  `/fr/admin/moderation` : 200.
+- Les appels de modération et de notation échouent en 502 quand le backend
+  relaie la requête au Kernel stub, lequel répond « ressource introuvable ».
+
+### Points restant à traiter
+- Ajouter au Kernel stub les routes de gouvernance et de notation nécessaires,
+  ou le remplacer par un Kernel de test compatible.
+- Corriger les 16 échecs et 4 erreurs du test complet.
+
+### Fichiers concernés
+- `src/main/resources/db/changelog/public/V3__new_provisioning_pipeline.sql`
+- `src/main/resources/db/changelog/public/V4__add_kernel_payment_wallet.sql`
+- `src/main/resources/db/changelog/tenant/V5__add_payment_order_tracking.sql`
+- `.agents/README.md`
+## 2026-12-23 — Organisation par sujets
+
+Correction de la consigne précédente sur les journaux plats : les nouvelles
+notes sont classées dans des dossiers par sujet sous `.agents/`, avec un
+fichier homonyme au dossier. Ne pas créer de dossier de premier niveau
+`frontend/` ou `backend/`. Les notes déjà présentes à la racine sont conservées
+comme historique; voir [agent-docs/agent-docs.md](agent-docs/agent-docs.md).

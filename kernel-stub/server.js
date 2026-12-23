@@ -96,6 +96,9 @@ const emptyState = () => ({
   organizations: [],
   actors: [],
   roles: [],
+  ratings: [],
+  comments: [],
+  commentReplies: [],
   products: [],
   salesOrders: [],
   paymentOrders: [],
@@ -324,6 +327,7 @@ function createKernelStubServer(environment = process.env) {
         longName: name || normalizedCode,
         email,
         approved: true,
+        status: "APPROVED",
         planCode: config.defaultPlanCode,
         services: ["COMMERCE", "PRODUCT", "SALES", "NOTIFICATION"],
       };
@@ -333,6 +337,7 @@ function createKernelStubServer(environment = process.env) {
       organization.email ||= email;
       organization.shortName ||= name || normalizedCode;
       organization.longName ||= name || normalizedCode;
+      organization.status ||= organization.approved ? "APPROVED" : "PENDING_REVIEW";
     }
     return organization;
   }
@@ -402,7 +407,10 @@ function createKernelStubServer(environment = process.env) {
           businessId: organization.code,
           type: "ART",
           role: "OWNER",
+          governanceStatus: organization.approved ? "APPROVED" : "PENDING_REVIEW",
         });
+      } else {
+        actor.governanceStatus ||= organization.approved ? "APPROVED" : "PENDING_REVIEW";
       }
     }
     return user;
@@ -619,6 +627,36 @@ function createKernelStubServer(environment = process.env) {
     return false;
   }
 
+  function requireBearerUser(req, res) {
+    const user = getBearerUser(req);
+    if (!user) {
+      apiError(res, 401, "A valid bearer token is required", "UNAUTHORIZED");
+      return null;
+    }
+    return user;
+  }
+
+  function requirePlatformAdmin(req, res) {
+    const user = requireBearerUser(req, res);
+    if (!user) return null;
+    const authorities = new Set([...(user.roles || []), ...(user.permissions || [])]);
+    if (!authorities.has("ROLE_PLATFORM_ADMIN") && !authorities.has("ROLE_ADMIN")) {
+      apiError(res, 403, "Platform administrator permission is required", "FORBIDDEN");
+      return null;
+    }
+    return user;
+  }
+
+  function requireMatchingUser(req, res, userId) {
+    const user = requireBearerUser(req, res);
+    if (!user) return null;
+    if (user.id !== userId) {
+      apiError(res, 403, "The authenticated user does not match the requested user", "FORBIDDEN");
+      return null;
+    }
+    return user;
+  }
+
   function createOrganization(body, actorId = body.businessActorId || null) {
     const organization = {
       id: crypto.randomUUID(),
@@ -629,6 +667,7 @@ function createKernelStubServer(environment = process.env) {
       longName: body.longName || body.shortName || body.code || "Local organization",
       email: body.email || null,
       approved: false,
+      status: "PENDING_REVIEW",
       planCode: null,
       services: ["COMMERCE", "PRODUCT", "SALES", "NOTIFICATION"],
     };
@@ -711,6 +750,10 @@ function createKernelStubServer(environment = process.env) {
         businessActorId: actorId,
         email,
       });
+      if (business) {
+        organization.approved = false;
+        organization.status = "PENDING_REVIEW";
+      }
       if (business && !state.actors.some((actor) => actor.id === actorId)) {
         state.actors.push({
           id: actorId,
@@ -720,6 +763,7 @@ function createKernelStubServer(environment = process.env) {
           businessId: onboarding.slug || organization.code,
           type: body.businessType || "ART",
           role: "OWNER",
+          governanceStatus: "PENDING_REVIEW",
         });
       }
       const user = upsertUser({
@@ -887,16 +931,26 @@ function createKernelStubServer(environment = process.env) {
       const body = parseJson(await readBody(req));
       const user = getBearerUser(req);
       const actorId = user?.actorId || crypto.randomUUID();
-      const actor = {
-        id: actorId,
-        actorId,
-        code: body.code || slugify(body.name),
-        name: body.name || "Local business actor",
-        businessId: body.businessId || body.code || null,
-        type: body.type || "ART",
-        role: body.role || "OWNER",
-      };
-      state.actors.push(actor);
+      let actor = state.actors.find((item) => item.id === actorId);
+      if (actor) {
+        actor.code = body.code || actor.code;
+        actor.name = body.name || actor.name;
+        actor.businessId = body.businessId || actor.businessId;
+        actor.type = body.type || actor.type;
+        actor.role = body.role || actor.role;
+      } else {
+        actor = {
+          id: actorId,
+          actorId,
+          code: body.code || slugify(body.name),
+          name: body.name || "Local business actor",
+          businessId: body.businessId || body.code || null,
+          type: body.type || "ART",
+          role: body.role || "OWNER",
+          governanceStatus: "PENDING_REVIEW",
+        };
+        state.actors.push(actor);
+      }
       if (user) user.actorId = actorId;
       persistState();
       return apiResponse(res, actor, 201);
@@ -920,10 +974,250 @@ function createKernelStubServer(environment = process.env) {
       const organization = state.organizations.find((item) => item.id === organizationMatch[1]);
       if (!organization) return apiError(res, 404, "Organization not found", "NOT_FOUND");
       const body = parseJson(await readBody(req));
-      if (organizationMatch[2] === "approve") organization.approved = true;
+      if (organizationMatch[2] === "approve") {
+        organization.approved = true;
+        organization.status = "APPROVED";
+      }
       else organization.planCode = body.planCode || config.defaultPlanCode;
       persistState();
       return apiResponse(res, organization);
+    }
+
+    const businessActorGovernanceMatch =
+      /^\/api\/administration\/governance\/business-actors(?:\/([^/]+))?$/.exec(pathname);
+    if (businessActorGovernanceMatch) {
+      if (!requirePlatformAdmin(req, res)) return;
+      const businessActorId = businessActorGovernanceMatch[1];
+      if (method === "GET" && !businessActorId) {
+        const status = url.searchParams.get("status");
+        const actors = state.actors
+          .map((actor) => ({
+            id: actor.id,
+            actorId: actor.actorId || actor.id,
+            code: actor.code,
+            name: actor.name,
+            governanceStatus: actor.governanceStatus || "PENDING_REVIEW",
+            niu: actor.niu || null,
+            tradeRegistryNumber: actor.tradeRegistryNumber || null,
+          }))
+          .filter((actor) => !status || actor.governanceStatus.toUpperCase() === status.toUpperCase());
+        return apiResponse(res, actors);
+      }
+      if (method === "POST" && businessActorId) {
+        const actor = state.actors.find((item) => item.id === businessActorId);
+        if (!actor) return apiError(res, 404, "Business actor not found", "NOT_FOUND");
+        const body = parseJson(await readBody(req));
+        const action = String(body.action || "").toUpperCase();
+        if (!["APPROVE", "REJECT"].includes(action)) {
+          return apiError(res, 400, "Action must be APPROVE or REJECT", "INVALID_ACTION");
+        }
+        actor.governanceStatus = action === "APPROVE" ? "APPROVED" : "REJECTED";
+        actor.governanceReason = body.reason || null;
+        persistState();
+        return apiResponse(res, {
+          id: actor.id,
+          actorId: actor.actorId || actor.id,
+          code: actor.code,
+          name: actor.name,
+          governanceStatus: actor.governanceStatus,
+          niu: actor.niu || null,
+          tradeRegistryNumber: actor.tradeRegistryNumber || null,
+        });
+      }
+    }
+
+    const organizationGovernanceMatch =
+      /^\/api\/administration\/governance\/organizations(?:\/([^/]+))?$/.exec(pathname);
+    if (organizationGovernanceMatch) {
+      if (!requirePlatformAdmin(req, res)) return;
+      const organizationId = organizationGovernanceMatch[1];
+      if (method === "GET" && !organizationId) {
+        const status = url.searchParams.get("status");
+        const organizations = state.organizations
+          .map((organization) => ({
+            id: organization.id,
+            businessActorId: organization.businessActorId,
+            code: organization.code,
+            shortName: organization.shortName,
+            longName: organization.longName,
+            status: organization.status || (organization.approved ? "APPROVED" : "PENDING_REVIEW"),
+          }))
+          .filter((organization) => !status || organization.status.toUpperCase() === status.toUpperCase());
+        return apiResponse(res, organizations);
+      }
+      if (method === "POST" && organizationId) {
+        const organization = state.organizations.find((item) => item.id === organizationId);
+        if (!organization) return apiError(res, 404, "Organization not found", "NOT_FOUND");
+        const body = parseJson(await readBody(req));
+        const action = String(body.action || "").toUpperCase();
+        if (!["APPROVE", "REJECT"].includes(action)) {
+          return apiError(res, 400, "Action must be APPROVE or REJECT", "INVALID_ACTION");
+        }
+        organization.approved = action === "APPROVE";
+        organization.status = action === "APPROVE" ? "APPROVED" : "REJECTED";
+        organization.governanceReason = body.reason || null;
+        persistState();
+        return apiResponse(res, {
+          id: organization.id,
+          businessActorId: organization.businessActorId,
+          code: organization.code,
+          shortName: organization.shortName,
+          longName: organization.longName,
+          status: organization.status,
+        });
+      }
+    }
+
+    if (pathname.startsWith("/api/v1/ratings/")) {
+      const userId = url.searchParams.get("userId");
+      const entityId = url.searchParams.get("entityId");
+      const entityType = url.searchParams.get("entityType") || "APPLICATION";
+
+      if (method === "POST" && pathname === "/api/v1/ratings/rate-application") {
+        if (!requireMatchingUser(req, res, userId)) return;
+        const score = Number(url.searchParams.get("score"));
+        if (!entityId || !Number.isInteger(score) || score < 1 || score > 5) {
+          return apiError(res, 400, "A valid entityId and score from 1 to 5 are required", "INVALID_RATING");
+        }
+        const existing = state.ratings.find((rating) =>
+          rating.kind === "score" && rating.userId === userId && rating.entityId === entityId);
+        const rating = {
+          ...(existing || {}),
+          id: existing?.id || crypto.randomUUID(),
+          kind: "score",
+          userId,
+          entityId,
+          entityType,
+          score,
+          feedback: url.searchParams.get("feedback") || null,
+          updatedAt: new Date().toISOString(),
+        };
+        if (existing) Object.assign(existing, rating);
+        else state.ratings.push(rating);
+        persistState();
+        return rawJson(res, 200, "OK");
+      }
+
+      if (method === "POST" && pathname === "/api/v1/ratings/like-or-dislike") {
+        if (!requireMatchingUser(req, res, userId)) return;
+        const rawLike = url.searchParams.get("isLike");
+        if (!entityId || !["true", "false"].includes(rawLike)) {
+          return apiError(res, 400, "A valid entityId and isLike value are required", "INVALID_RATING");
+        }
+        const existing = state.ratings.find((rating) =>
+          rating.kind === "reaction" && rating.userId === userId
+          && rating.entityId === entityId && rating.entityType === entityType);
+        if (existing) {
+          existing.isLike = rawLike === "true";
+          existing.updatedAt = new Date().toISOString();
+        } else {
+          state.ratings.push({
+            id: crypto.randomUUID(),
+            kind: "reaction",
+            userId,
+            entityId,
+            entityType,
+            isLike: rawLike === "true",
+            updatedAt: new Date().toISOString(),
+          });
+        }
+        persistState();
+        return rawJson(res, 200, "OK");
+      }
+
+      if (method === "GET" && ["/api/v1/ratings/hasLiked", "/api/v1/ratings/hasDisliked"].includes(pathname)) {
+        if (!requireMatchingUser(req, res, userId)) return;
+        const rating = state.ratings.find((item) =>
+          item.kind === "reaction" && item.userId === userId && item.entityId === entityId);
+        return rawJson(res, 200, Boolean(rating && (
+          pathname.endsWith("/hasLiked") ? rating.isLike : !rating.isLike
+        )));
+      }
+
+      if (method === "GET" && ["/api/v1/ratings/totalLikes", "/api/v1/ratings/totalDislikes"].includes(pathname)) {
+        const likes = pathname.endsWith("/totalLikes");
+        const count = state.ratings.filter((rating) =>
+          rating.kind === "reaction" && rating.entityId === entityId && rating.isLike === likes).length;
+        return rawJson(res, 200, count);
+      }
+
+      if (method === "POST" && pathname === "/api/v1/ratings/comments") {
+        const body = parseJson(await readBody(req));
+        if (!requireMatchingUser(req, res, body.commentByUser)) return;
+        if (!body.entityId || !body.content?.trim()) {
+          return apiError(res, 400, "entityId and comment content are required", "INVALID_COMMENT");
+        }
+        const now = new Date().toISOString();
+        const comment = {
+          id: crypto.randomUUID(),
+          content: body.content.trim(),
+          commentByUser: body.commentByUser,
+          commentByName: body.commentByName || "",
+          createdAt: now,
+          updatedAt: now,
+          entityId: body.entityId,
+          entityType: body.entityType || "APPLICATION",
+          tenantId: config.tenantId,
+        };
+        state.comments.push(comment);
+        persistState();
+        return rawJson(res, 201, comment);
+      }
+
+      if (method === "GET" && pathname === "/api/v1/ratings/comments/by-entityId") {
+        const comments = state.comments
+          .filter((comment) => comment.entityId === entityId)
+          .sort((left, right) => right.createdAt.localeCompare(left.createdAt));
+        return rawJson(res, 200, comments);
+      }
+
+      const commentMatch = /^\/api\/v1\/ratings\/comments\/([^/]+)$/.exec(pathname);
+      if (method === "DELETE" && commentMatch) {
+        const commentIndex = state.comments.findIndex((comment) => comment.id === commentMatch[1]);
+        if (commentIndex < 0) return apiError(res, 404, "Comment not found", "NOT_FOUND");
+        state.comments.splice(commentIndex, 1);
+        state.commentReplies = state.commentReplies.filter((reply) => reply.commentId !== commentMatch[1]);
+        persistState();
+        res.writeHead(204);
+        return res.end();
+      }
+
+      const replyMatch = /^\/api\/v1\/ratings\/comment_replies\/([^/]+)$/.exec(pathname);
+      if (method === "POST" && replyMatch) {
+        const body = parseJson(await readBody(req));
+        if (!requireMatchingUser(req, res, body.replyByUserId)) return;
+        if (!state.comments.some((comment) => comment.id === replyMatch[1])) {
+          return apiError(res, 404, "Comment not found", "NOT_FOUND");
+        }
+        if (!body.content?.trim()) return apiError(res, 400, "Reply content is required", "INVALID_REPLY");
+        const now = new Date().toISOString();
+        const reply = {
+          id: crypto.randomUUID(),
+          commentId: replyMatch[1],
+          content: body.content.trim(),
+          replyByUserId: body.replyByUserId,
+          replyByName: body.replyByName || "",
+          createdAt: now,
+          updatedAt: now,
+        };
+        state.commentReplies.push(reply);
+        persistState();
+        return rawJson(res, 201, reply);
+      }
+      if (method === "GET" && replyMatch) {
+        return rawJson(res, 200, state.commentReplies
+          .filter((reply) => reply.commentId === replyMatch[1])
+          .sort((left, right) => left.createdAt.localeCompare(right.createdAt)));
+      }
+      const deleteReplyMatch = /^\/api\/v1\/ratings\/comment_replies\/([^/]+)$/.exec(pathname);
+      if (method === "DELETE" && deleteReplyMatch) {
+        const replyIndex = state.commentReplies.findIndex((reply) => reply.id === deleteReplyMatch[1]);
+        if (replyIndex < 0) return apiError(res, 404, "Comment reply not found", "NOT_FOUND");
+        state.commentReplies.splice(replyIndex, 1);
+        persistState();
+        res.writeHead(204);
+        return res.end();
+      }
     }
 
     if (method === "POST" && pathname === "/api/administration/roles/defaults") {
@@ -1001,10 +1295,15 @@ function createKernelStubServer(environment = process.env) {
 
     if (method === "POST" && pathname === "/api/products") {
       const body = parseJson(await readBody(req));
+      const organizationId = body.organizationId || req.headers["x-organization-id"] || null;
+      const sku = body.sku || crypto.randomUUID();
+      const existing = state.products.find((item) =>
+        item.organizationId === organizationId && item.sku === sku);
+      if (existing) return apiResponse(res, existing);
       const product = {
         id: crypto.randomUUID(),
-        organizationId: body.organizationId || req.headers["x-organization-id"] || null,
-        sku: body.sku || crypto.randomUUID(),
+        organizationId,
+        sku,
         name: body.name || "Local product",
         description: body.description || null,
         unitPrice: body.unitPrice || 0,

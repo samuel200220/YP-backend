@@ -65,9 +65,13 @@ class PaymentControllerTest {
         UUID referenceId = UUID.randomUUID();
         when(userResolver.requireEmail(any())).thenReturn("buyer@example.com");
         when(userResolver.requireUserId(any())).thenReturn(userId);
+        when(userResolver.requireUser(any())).thenReturn(
+                AppUser.builder().id(userId).email("buyer@example.com").role(UserRole.ROLE_BUYER).build());
         when(paymentService.getPaymentHistory("buyer@example.com")).thenReturn(List.of(
                 PaymentResponse.builder().referenceId(referenceId).status(PaymentStatus.PENDING).build()));
         when(paymentService.refreshAndProcess(referenceId, userId)).thenReturn(PaymentStatus.SUCCEEDED);
+        when(paymentService.getPaymentDetails(referenceId, userId, false)).thenReturn(
+                PaymentResponse.builder().referenceId(referenceId).status(PaymentStatus.SUCCEEDED).build());
 
         mockMvc.perform(get("/api/payment/history")
                         .with(SecurityMockMvcRequestPostProcessors.user("buyer"))).andExpect(status().isOk())
@@ -127,7 +131,7 @@ class PaymentControllerTest {
                 "status", "CANCELLED",
                 "reference", "yowpainter-order-456"
         );
-        when(paymentService.handleCheckoutWebhook(any())).thenReturn(PaymentStatus.CANCELLED);
+        when(paymentService.handleCheckoutWebhook(any())).thenReturn(PaymentStatus.FAILED);
 
         ResponseEntity<String> response = paymentController.handlePaymentCallback(payload);
 

@@ -28,6 +28,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.yowpainter.shared.tenant.TenantMigrationService;
 import com.yowpainter.shared.kernel.KernelOrganizationResolver;
+import com.yowpainter.shared.kernel.KernelStatusResolver;
 
 @Service
 @RequiredArgsConstructor
