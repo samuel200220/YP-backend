@@ -34,7 +34,7 @@ final class KernelAuthMapper {
                 pendingReason = "EMAIL_NOT_VERIFIED";
                 nextAction = "VERIFY_EMAIL";
                 refreshAllowed = true;
-                kernelVerificationUrl = "https://kernel-core.yowyob.com";
+                kernelVerificationUrl = "https://kernel-core-dev.yowyob.com";
             } else if ("EMAIL_VERIFIED".equalsIgnoreCase(regStatus)) {
                 canAccessDashboard = false;
                 pendingReason = "ORGANIZATION_NOT_CREATED";
@@ -72,7 +72,7 @@ final class KernelAuthMapper {
                 pendingReason = "EMAIL_NOT_VERIFIED";
                 nextAction = "VERIFY_EMAIL";
                 refreshAllowed = true;
-                kernelVerificationUrl = "https://kernel-core.yowyob.com";
+                kernelVerificationUrl = "https://kernel-core-dev.yowyob.com";
             }
         }
 

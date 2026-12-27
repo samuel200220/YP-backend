@@ -42,6 +42,9 @@ public class EventService {
     private final NotificationService notificationService;
     private final EmailService emailService;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.yowpainter.modules.search.application.service.YowYobSearchSyncService searchSyncService;
+
     @Transactional
     public EventResponse createEvent(String artistEmail, EventCreateRequest request) {
         log.info("[EventService] createEvent - 1. Entrée dans EventService.createEvent()");
@@ -86,6 +89,9 @@ public class EventService {
         try {
             Event savedEvent = eventRepository.save(event);
             log.info("[EventService] createEvent - 10. Juste après eventRepository.save(). Entité sauvegardée: id={}", savedEvent.getId());
+            if (searchSyncService != null) {
+                searchSyncService.syncEvent(savedEvent, artist);
+            }
             return mapToResponse(savedEvent);
         } catch (Exception ex) {
             log.error("[EventService] createEvent - 11. Exception interceptée avec stacktrace complète", ex);
@@ -475,7 +481,11 @@ public class EventService {
         event.setMaxCapacity(request.getMaxCapacity());
         event.setTicketPrice(request.getTicketPrice());
 
-        return mapToResponse(eventRepository.save(event));
+        Event saved = eventRepository.save(event);
+        if (searchSyncService != null) {
+            searchSyncService.syncEvent(saved, artist);
+        }
+        return mapToResponse(saved);
     }
 
     public void cancelEvent(UUID id, String artistEmail) {
@@ -491,6 +501,10 @@ public class EventService {
             notices = tenantTransactionExecutor.execute(() -> cancelEventInTenant(id, artist));
         } finally {
             OrganizationContext.clear();
+        }
+
+        if (searchSyncService != null) {
+            searchSyncService.deleteEvent(id);
         }
 
         for (EventCancellationNotice notice : notices) {

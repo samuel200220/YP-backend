@@ -6,6 +6,7 @@ import com.yowpainter.modules.payment.application.service.PayoutService;
 import com.yowpainter.modules.payment.application.service.WalletService;
 import com.yowpainter.modules.payment.domain.model.Wallet;
 import com.yowpainter.modules.payment.domain.model.WalletTransaction;
+import com.yowpainter.shared.kernel.adapter.dto.KernelBillingWalletDtos.ChallengeResponse;
 import com.yowpainter.shared.security.AuthenticatedUserResolver;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -26,7 +27,7 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/wallet")
 @RequiredArgsConstructor
-@Tag(name = "Wallet & Payout", description = "Gestion des gains et retraits pour les artistes")
+@Tag(name = "Wallet & Payout", description = "Gestion des gains, synthèse financière et retraits pour les artistes")
 public class WalletController {
 
     private final WalletService walletService;
@@ -42,6 +43,14 @@ public class WalletController {
         return ResponseEntity.ok(walletService.getWalletForArtist(artist));
     }
 
+    @GetMapping("/summary")
+    @PreAuthorize("hasRole('ARTIST')")
+    @Operation(summary = "Consulter la synthèse financière complète du portefeuille (Artiste)")
+    public ResponseEntity<Map<String, Object>> getSummary(Authentication authentication) {
+        Artist artist = authenticatedUserResolver.requireArtist(authentication);
+        return ResponseEntity.ok(walletService.getWalletSummary(artist));
+    }
+
     @GetMapping("/transactions")
     @PreAuthorize("hasRole('ARTIST')")
     @Operation(summary = "Consulter l'historique des transactions financières")
@@ -50,14 +59,38 @@ public class WalletController {
         return ResponseEntity.ok(walletService.getTransactionHistory(artist.getId()));
     }
 
+    @GetMapping("/withdrawals/availability")
+    @PreAuthorize("hasRole('ARTIST')")
+    @Operation(summary = "Vérifier la disponibilité des retraits côté Kernel Core")
+    public ResponseEntity<Map<String, Boolean>> getWithdrawalAvailability(Authentication authentication) {
+        Artist artist = authenticatedUserResolver.requireArtist(authentication);
+        boolean available = payoutService.isWithdrawalAvailable(artist.getOrganizationId());
+        return ResponseEntity.ok(Map.of("available", available));
+    }
+
+    @PostMapping("/withdraw/challenge")
+    @PreAuthorize("hasRole('ARTIST')")
+    @Operation(summary = "Demander un challenge OTP de confirmation pour un retrait")
+    public ResponseEntity<ChallengeResponse> requestWithdrawalChallenge(
+            Authentication authentication,
+            @RequestParam BigDecimal amount,
+            @RequestParam(required = false) String phoneNumber) {
+        String email = authenticatedUserResolver.requireEmail(authentication);
+        return ResponseEntity.ok(payoutService.requestWithdrawalChallenge(email, amount, phoneNumber));
+    }
+
     @PostMapping("/withdraw")
     @PreAuthorize("hasRole('ARTIST')")
     @Operation(summary = "Demander un virement Mobile Money de ses gains")
     public ResponseEntity<Map<String, String>> requestPayout(
             Authentication authentication,
-            @RequestParam BigDecimal amount) {
+            @RequestParam BigDecimal amount,
+            @RequestParam(required = false) String phoneNumber,
+            @RequestParam(required = false, defaultValue = "MOBILE_MONEY") String method,
+            @RequestParam(required = false) String challengeToken,
+            @RequestParam(required = false) String code) {
         String email = authenticatedUserResolver.requireEmail(authentication);
-        String reference = payoutService.requestPayout(email, amount);
+        String reference = payoutService.executeWithdrawal(email, amount, phoneNumber, method, challengeToken, code);
         return ResponseEntity.ok(Map.of(
                 "message", "Retrait initié avec succès",
                 "providerReference", reference
@@ -67,7 +100,7 @@ public class WalletController {
     @PostMapping("/settings/payout")
     @PreAuthorize("hasRole('ARTIST')")
     @Operation(summary = "Configurer ses informations de retrait (Mobile Money)")
-    public ResponseEntity<Void> updatePayoutSettings(
+    public ResponseEntity<Map<String, String>> updatePayoutSettings(
             Authentication authentication,
             @RequestParam String phoneNumber,
             @RequestParam String network) {
@@ -75,6 +108,9 @@ public class WalletController {
         artist.setPayoutPhone(phoneNumber);
         artist.setPayoutNetwork(network);
         artistRepository.save(artist);
-        return ResponseEntity.ok().build();
+        return ResponseEntity.ok(Map.of(
+                "payoutPhone", artist.getPayoutPhone(),
+                "payoutNetwork", artist.getPayoutNetwork()
+        ));
     }
 }

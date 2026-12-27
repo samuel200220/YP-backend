@@ -9,6 +9,8 @@ public interface ArtistRepositoryPort {
     java.util.Optional<Artist> findById(UUID id);
     java.util.Optional<Artist> findByEmail(String email);
     java.util.Optional<Artist> findByKernelUserId(UUID kernelUserId);
+    java.util.Optional<Artist> findByKernelActorId(UUID kernelActorId);
+    java.util.Optional<Artist> findByOrganizationId(UUID organizationId);
     java.util.List<Artist> findByStatus(String status);
     java.util.List<Artist> findByStatusIn(java.util.Collection<String> statuses);
     java.util.List<Artist> findAllWithValidatedOrganization();

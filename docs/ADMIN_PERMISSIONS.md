@@ -130,7 +130,7 @@ Les routes métier artiste/acheteur exigent des rôles **spécifiques**. Un admi
 | Domaine | Rôle requis | Exemples bloqués pour l'admin |
 |---------|-------------|-------------------------------|
 | Artiste | `ROLE_ARTIST` | `POST /api/artworks`, `GET /api/artist/me`, wallet, boutique vendeur |
-| Acheteur | `ROLE_BUYER` | `GET /api/buyer/me`, `POST /api/orders` |
+| Acheteur | `ROLE_BUYER` | `GET /api/buyer/me`, `POST /api/shop/v1/public/{artistSlug}/orders`, `POST /api/shop/orders/{id}/checkout` |
 | Mixte | `ARTIST` ou `BUYER` | Likes, commentaires, participations événements |
 
 → Réponse typique : **403 Forbidden**

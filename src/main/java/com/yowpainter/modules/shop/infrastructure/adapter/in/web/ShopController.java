@@ -80,17 +80,43 @@ public class ShopController {
 
     @PostMapping("/orders/{id}/checkout")
     @PreAuthorize("hasRole('BUYER')")
-    @Operation(summary = "Initier le paiement d'une commande via le Kernel (Mobile Money / carte)")
+    @Operation(summary = "Initier le paiement d'une commande via la Caisse Yowyob (YowYob Payment)")
     public ResponseEntity<Map<String, String>> checkoutOrder(
             @PathVariable UUID id,
-            @RequestParam String phoneNumber,
+            @RequestParam(required = false) String phoneNumber,
+            @RequestParam(required = false) String provider,
+            @RequestParam(required = false) String method,
             Authentication authentication) {
         String email = authenticatedUserResolver.requireEmail(authentication);
+        UUID buyerId = authenticatedUserResolver.requireUserId(authentication);
 
         OrderResponse order = shopService.getOrderById(id);
-        // Le paiement doit etre rattache a l'organisation kernel de l'artiste,
-        // pas au schema public.
-        String artistSlug = shopService.getArtistSlugForOrder(id);
+        if (order.getBuyerId() != null && !order.getBuyerId().equals(buyerId)) {
+            throw new IllegalArgumentException("Cette commande n'appartient pas a l'utilisateur courant");
+        }
+        if (order.getStatus() == OrderStatus.PAID) {
+            throw new IllegalStateException("Cette commande a deja ete payee");
+        }
+        if (order.getStatus() == OrderStatus.CANCELLED || order.getStatus() == OrderStatus.REFUNDED) {
+            throw new IllegalStateException("Cette commande ne peut plus etre payee (" + order.getStatus() + ")");
+        }
+
+        // Le paiement doit etre rattache a l'organisation kernel de l'artiste vendeur.
+        String artistSlug = order.getArtistSlug() != null
+                ? order.getArtistSlug()
+                : shopService.getArtistSlugForOrder(id);
+
+        List<com.yowpainter.shared.kernel.adapter.dto.KernelCheckoutSessionDtos.CheckoutItem> items =
+                order.getItems() == null ? List.of() : order.getItems().stream()
+                        .map(item -> new com.yowpainter.shared.kernel.adapter.dto.KernelCheckoutSessionDtos.CheckoutItem(
+                                item.getProductName() != null && !item.getProductName().isBlank()
+                                        ? item.getProductName()
+                                        : "Oeuvre YowPainter",
+                                null,
+                                item.getQuantity(),
+                                item.getUnitPrice()
+                        ))
+                        .toList();
 
         PaymentInitiationResult result = paymentService.initiatePayment(
                 id,
@@ -98,7 +124,9 @@ public class ShopController {
                 order.getTotalAmount(),
                 artistSlug,
                 email,
-                phoneNumber
+                items,
+                null,
+                null
         );
 
         return ResponseEntity.ok(toPaymentPayload(result));
@@ -108,9 +136,23 @@ public class ShopController {
         Map<String, String> payload = new java.util.HashMap<>();
         payload.put("paymentReference", result.kernelOrderId());
         payload.put("paymentId", String.valueOf(result.paymentId()));
+        if (result.referenceId() != null) {
+            payload.put("referenceId", String.valueOf(result.referenceId()));
+        }
+        if (result.checkoutSessionId() != null) {
+            payload.put("sessionId", String.valueOf(result.checkoutSessionId()));
+            payload.put("checkoutSessionId", String.valueOf(result.checkoutSessionId()));
+        }
+        if (result.reference() != null) {
+            payload.put("reference", result.reference());
+        }
+        if (result.expiresAt() != null) {
+            payload.put("expiresAt", result.expiresAt().toString());
+        }
         payload.put("status", result.status());
-        if (result.redirectUrl() != null) {
-            payload.put("redirectUrl", result.redirectUrl());
+        if (result.checkoutUrl() != null) {
+            payload.put("checkoutUrl", result.checkoutUrl());
+            payload.put("redirectUrl", result.checkoutUrl());
         }
         return payload;
     }

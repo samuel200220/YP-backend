@@ -4,6 +4,9 @@ import com.yowpainter.modules.auth.application.port.out.KernelAuthPort;
 import com.yowpainter.shared.kernel.KernelBootstrapAdminSession;
 import com.yowpainter.shared.kernel.port.KernelActorPort;
 import com.yowpainter.shared.kernel.port.KernelAdministrationPort;
+import com.yowpainter.shared.kernel.port.KernelGovernancePort;
+import com.yowpainter.shared.kernel.port.KernelBillingWalletPort;
+import com.yowpainter.shared.kernel.port.KernelCheckoutSessionPort;
 import com.yowpainter.shared.kernel.port.KernelFilePort;
 import com.yowpainter.shared.kernel.port.KernelNotificationPort;
 import com.yowpainter.shared.kernel.port.KernelOrganizationPort;
@@ -213,12 +216,51 @@ public class TestKernelConfiguration {
     @Bean
     @Primary
     KernelActorPort testKernelActorPort() {
-        return (command, accessToken) -> new KernelActorPort.BusinessActorView(
-                UUID.randomUUID(),
-                UUID.randomUUID(),
-                command.code(),
-                command.name()
-        );
+        return new KernelActorPort() {
+            @Override
+            public BusinessActorView submitOnboarding(OnboardingCommand command, String accessToken) {
+                return new BusinessActorView(
+                        UUID.randomUUID(),
+                        UUID.randomUUID(),
+                        command.code(),
+                        command.name(),
+                        "PENDING_REVIEW"
+                );
+            }
+
+            @Override
+            public java.util.Optional<BusinessActorView> getMyBusinessActor(String accessToken) {
+                return java.util.Optional.empty();
+            }
+        };
+    }
+
+    @Bean
+    @Primary
+    KernelGovernancePort testKernelGovernancePort() {
+        return new KernelGovernancePort() {
+            @Override
+            public List<GovernedBusinessActor> listBusinessActors(String status) {
+                return List.of();
+            }
+
+            @Override
+            public GovernedBusinessActor governBusinessActor(UUID businessActorId, String action, String reason) {
+                return new GovernedBusinessActor(businessActorId, businessActorId, "code", "name",
+                        ACTION_APPROVE.equals(action) ? "APPROVED" : "REJECTED", null, null);
+            }
+
+            @Override
+            public List<GovernedOrganization> listOrganizations(String status) {
+                return List.of();
+            }
+
+            @Override
+            public GovernedOrganization governOrganization(UUID organizationId, String action, String reason) {
+                return new GovernedOrganization(organizationId, UUID.randomUUID(), "code", "short", "long",
+                        ACTION_APPROVE.equals(action) ? "ACTIVE" : "REJECTED");
+            }
+        };
     }
 
     @Bean
@@ -234,19 +276,6 @@ public class TestKernelConfiguration {
                         command.shortName(),
                         command.longName()
                 );
-            }
-
-            @Override
-            public java.util.Optional<UUID> findOrganizationIdByCode(String code, String accessToken) {
-                return java.util.Optional.empty();
-            }
-
-            @Override
-            public void approveOrganization(UUID organizationId, String reason, String adminAccessToken) {
-            }
-
-            @Override
-            public void applyCommercialPlan(UUID organizationId, String planCode, String accessToken) {
             }
         };
     }
@@ -348,10 +377,6 @@ public class TestKernelConfiguration {
             @Override
             public void provisionDefaultRolesForOrganization(UUID organizationId) {
             }
-
-            @Override
-            public void grantOrganizationAdminRole(UUID userId, UUID organizationId) {
-            }
         };
     }
 
@@ -403,6 +428,159 @@ public class TestKernelConfiguration {
                         org.springframework.http.HttpStatus.OK,
                         responseHeaders
                 );
+            }
+        };
+    }
+
+    @Bean
+    @Primary
+    KernelBillingWalletPort testKernelBillingWalletPort() {
+        return new KernelBillingWalletPort() {
+            @Override
+            public com.yowpainter.shared.kernel.adapter.dto.KernelBillingWalletDtos.WalletResponse createWallet(
+                    com.yowpainter.shared.kernel.adapter.dto.KernelBillingWalletDtos.CreateWalletRequest request, UUID organizationId, String accessToken) {
+                return new com.yowpainter.shared.kernel.adapter.dto.KernelBillingWalletDtos.WalletResponse(
+                        UUID.randomUUID(), request.ownerId(), request.ownerType(), request.ownerName(),
+                        BigDecimal.ZERO, java.time.Instant.now(), java.time.Instant.now());
+            }
+
+            @Override
+            public com.yowpainter.shared.kernel.adapter.dto.KernelBillingWalletDtos.WalletResponse getWallet(
+                    UUID walletId, UUID organizationId, String accessToken) {
+                return new com.yowpainter.shared.kernel.adapter.dto.KernelBillingWalletDtos.WalletResponse(
+                        walletId, organizationId, "ORGANIZATION", "Test Wallet",
+                        BigDecimal.ZERO, java.time.Instant.now(), java.time.Instant.now());
+            }
+
+            @Override
+            public com.yowpainter.shared.kernel.adapter.dto.KernelBillingWalletDtos.WalletResponse getWalletByOwner(
+                    UUID ownerId, UUID organizationId, String accessToken) {
+                return new com.yowpainter.shared.kernel.adapter.dto.KernelBillingWalletDtos.WalletResponse(
+                        UUID.randomUUID(), ownerId, "ORGANIZATION", "Test Wallet",
+                        BigDecimal.ZERO, java.time.Instant.now(), java.time.Instant.now());
+            }
+
+            @Override
+            public com.yowpainter.shared.kernel.adapter.dto.KernelBillingWalletDtos.WalletResponse getMyWallet(
+                    UUID organizationId, String accessToken) {
+                return getWallet(UUID.randomUUID(), organizationId, accessToken);
+            }
+
+            @Override
+            public com.yowpainter.shared.kernel.adapter.dto.KernelBillingWalletDtos.WalletResponse ensureMyWallet(
+                    com.yowpainter.shared.kernel.adapter.dto.KernelBillingWalletDtos.CreateWalletRequest request, UUID organizationId, String accessToken) {
+                return createWallet(request, organizationId, accessToken);
+            }
+
+            @Override
+            public List<com.yowpainter.shared.kernel.adapter.dto.KernelBillingWalletDtos.VisibleWalletResponse> listVisibleWallets(
+                    UUID organizationId, String accessToken) {
+                return List.of();
+            }
+
+            @Override
+            public Boolean canOperate(UUID walletId, BigDecimal amount, UUID organizationId, String accessToken) {
+                return Boolean.TRUE;
+            }
+
+            @Override
+            public List<com.yowpainter.shared.kernel.adapter.dto.KernelBillingWalletDtos.TransactionResponse> listTransactions(
+                    UUID walletId, UUID organizationId, String accessToken) {
+                return List.of();
+            }
+
+            @Override
+            public com.yowpainter.shared.kernel.adapter.dto.KernelBillingWalletDtos.WithdrawalAvailabilityResponse checkWithdrawalAvailability(
+                    UUID organizationId) {
+                return new com.yowpainter.shared.kernel.adapter.dto.KernelBillingWalletDtos.WithdrawalAvailabilityResponse(false);
+            }
+
+            @Override
+            public com.yowpainter.shared.kernel.adapter.dto.KernelBillingWalletDtos.ChallengeResponse requestWithdrawalChallenge(
+                    UUID walletId, com.yowpainter.shared.kernel.adapter.dto.KernelBillingWalletDtos.WithdrawalChallengeRequest request, UUID organizationId, String accessToken) {
+                return new com.yowpainter.shared.kernel.adapter.dto.KernelBillingWalletDtos.ChallengeResponse("test-challenge", 300L, "123456");
+            }
+
+            @Override
+            public com.yowpainter.shared.kernel.adapter.dto.KernelBillingWalletDtos.TransactionResponse withdraw(
+                    UUID walletId, com.yowpainter.shared.kernel.adapter.dto.KernelBillingWalletDtos.WithdrawalRequest request, UUID organizationId, String accessToken) {
+                return new com.yowpainter.shared.kernel.adapter.dto.KernelBillingWalletDtos.TransactionResponse(
+                        UUID.randomUUID(), walletId, request.amount(), "WITHDRAWAL", "COMPLETED", "WD-TEST", java.time.Instant.now());
+            }
+
+            @Override
+            public com.yowpainter.shared.kernel.adapter.dto.KernelBillingWalletDtos.WalletRechargeResponse recharge(
+                    UUID walletId, com.yowpainter.shared.kernel.adapter.dto.KernelBillingWalletDtos.WalletRechargeRequest request, UUID organizationId, String accessToken) {
+                return null;
+            }
+
+            @Override
+            public com.yowpainter.shared.kernel.adapter.dto.KernelBillingWalletDtos.WalletRechargeResponse refreshRechargeOrder(
+                    UUID orderId, UUID organizationId, String accessToken) {
+                return null;
+            }
+        };
+    }
+
+    @Bean
+    @Primary
+    KernelCheckoutSessionPort testKernelCheckoutSessionPort() {
+        return new KernelCheckoutSessionPort() {
+            @Override
+            public com.yowpainter.shared.kernel.adapter.dto.KernelCheckoutSessionDtos.CreatedResponse createSession(
+                    com.yowpainter.shared.kernel.adapter.dto.KernelCheckoutSessionDtos.CreateRequest request, UUID organizationId, String accessToken) {
+                UUID sessionId = UUID.randomUUID();
+                BigDecimal total = request.items() == null ? BigDecimal.ZERO : request.items().stream()
+                        .map(i -> i.unitAmount().multiply(BigDecimal.valueOf(i.quantity())))
+                        .reduce(BigDecimal.ZERO, BigDecimal::add);
+                var session = new com.yowpainter.shared.kernel.adapter.dto.KernelCheckoutSessionDtos.SessionResponse(
+                        sessionId, "OPEN", request.merchantOrganizationId(), request.merchantAgencyId(),
+                        request.items(), total, request.currency(), request.reference(), request.returnUrl(),
+                        null, java.time.Instant.now(), java.time.Instant.now().plusSeconds(1800), null);
+                return new com.yowpainter.shared.kernel.adapter.dto.KernelCheckoutSessionDtos.CreatedResponse(
+                        session, "https://kernel-core.yowyob.com/pay/checkout/" + sessionId);
+            }
+
+            @Override
+            public com.yowpainter.shared.kernel.adapter.dto.KernelCheckoutSessionDtos.SessionResponse getSession(
+                    UUID sessionId, UUID organizationId, String accessToken) {
+                return null;
+            }
+
+            @Override
+            public com.yowpainter.shared.kernel.adapter.dto.KernelCheckoutSessionDtos.IssueResponse cancelSession(
+                    UUID sessionId, UUID organizationId, String accessToken) {
+                return null;
+            }
+
+            @Override
+            public com.yowpainter.shared.kernel.adapter.dto.KernelBillingWalletDtos.ChallengeResponse requestWalletChallenge(
+                    UUID sessionId, com.yowpainter.shared.kernel.adapter.dto.KernelCheckoutSessionDtos.ChallengeRequest request, UUID organizationId, String accessToken) {
+                return null;
+            }
+
+            @Override
+            public com.yowpainter.shared.kernel.adapter.dto.KernelCheckoutSessionDtos.IssueResponse confirmWalletPayment(
+                    UUID sessionId, com.yowpainter.shared.kernel.adapter.dto.KernelCheckoutSessionDtos.ConfirmRequest request, UUID organizationId, String accessToken) {
+                return null;
+            }
+        };
+    }
+
+    @Bean
+    @Primary
+    com.yowpainter.shared.search.YowYobSearchIndexPort testYowYobSearchIndexPort() {
+        return new com.yowpainter.shared.search.YowYobSearchIndexPort() {
+            @Override
+            public void indexDocument(String collection, String id, Map<String, Object> document) {
+            }
+
+            @Override
+            public void deleteDocument(String collection, String id) {
+            }
+
+            @Override
+            public void bulkIndex(String collection, List<Map<String, Object>> documents) {
             }
         };
     }

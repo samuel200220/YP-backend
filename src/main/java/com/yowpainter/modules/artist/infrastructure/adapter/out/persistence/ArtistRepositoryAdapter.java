@@ -34,6 +34,16 @@ public class ArtistRepositoryAdapter implements ArtistRepositoryPort {
     }
 
     @Override
+    public java.util.Optional<Artist> findByKernelActorId(UUID kernelActorId) {
+        return jpaRepository.findByKernelActorId(kernelActorId);
+    }
+
+    @Override
+    public java.util.Optional<Artist> findByOrganizationId(UUID organizationId) {
+        return jpaRepository.findByOrganizationId(organizationId);
+    }
+
+    @Override
     public java.util.List<Artist> findByStatus(String status) {
         return jpaRepository.findByStatus(status);
     }
