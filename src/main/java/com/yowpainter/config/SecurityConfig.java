@@ -142,7 +142,9 @@ public class SecurityConfig {
                 "http://localhost:3001",
                 "http://*.localhost:3001",
                 "https://yp-frontend.vercel.app",
-                "https://*.yp-frontend.vercel.app"
+                "https://*.yp-frontend.vercel.app",
+                "https://painter-dev.yowyob.com",
+                "https://*.painter-dev.yowyob.com"
         ));
         if (frontendUrl != null && !frontendUrl.isBlank()) {
             origins.add(frontendUrl.trim());

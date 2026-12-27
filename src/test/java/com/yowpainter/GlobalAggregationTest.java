@@ -63,14 +63,14 @@ public class GlobalAggregationTest {
         // Register Artist A
         RegisterRequest regA = RegisterRequest.builder()
                 .firstName("A").lastName("Artist").email("a@test.com")
-                .password("Pass123").role(UserRole.ROLE_ARTIST).artistName("ShopA").slug("shopa").build();
+                .password("Password123!").role(UserRole.ROLE_ARTIST).artistName("ShopA").slug("shopa").build();
         mockMvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(regA))).andExpect(status().isCreated());
         slugA = "shopa";
 
         // Register Artist B
         RegisterRequest regB = RegisterRequest.builder()
                 .firstName("B").lastName("Artist").email("b@test.com")
-                .password("Pass123").role(UserRole.ROLE_ARTIST).artistName("ShopB").slug("shopb").build();
+                .password("Password123!").role(UserRole.ROLE_ARTIST).artistName("ShopB").slug("shopb").build();
         mockMvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(regB))).andExpect(status().isCreated());
         slugB = "shopb";
 
@@ -119,7 +119,7 @@ public class GlobalAggregationTest {
     private String login(String email) throws Exception {
         LoginRequest login = new LoginRequest();
         login.setEmail(email);
-        login.setPassword("Pass123");
+        login.setPassword("Password123!");
         MvcResult res = mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(login))).andReturn();
         return objectMapper.readValue(res.getResponse().getContentAsString(), AuthResponse.class).getAccessToken();
     }

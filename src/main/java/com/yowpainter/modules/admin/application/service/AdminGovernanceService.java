@@ -36,6 +36,9 @@ public class AdminGovernanceService {
     private final com.yowpainter.shared.tenant.TenantMigrationService tenantMigrationService;
     private final com.yowpainter.modules.payment.application.service.WalletService walletService;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.yowpainter.modules.search.application.service.YowYobSearchSyncService searchSyncService;
+
     // ─────────────────────────  Business Actors  ─────────────────────────
 
     public List<BusinessActorGovernanceResponse> listBusinessActors(String status) {
@@ -101,6 +104,9 @@ public class AdminGovernanceService {
                 artistRepository.save(artist);
                 runTenantMigrationSafely(organizationId, artist.getEmail());
                 createWalletSafely(artist);
+                if (searchSyncService != null) {
+                    searchSyncService.syncArtist(artist);
+                }
                 log.info("[governance] ORG {} approuvee -> ACTIVE (artiste={})", organizationId, artist.getEmail());
             }
             return toOrgResponse(result, artist);
@@ -118,6 +124,9 @@ public class AdminGovernanceService {
             if (artist != null) {
                 artist.setStatus(ArtistRegistrationStatus.REJECTED);
                 artistRepository.save(artist);
+                if (searchSyncService != null) {
+                    searchSyncService.syncArtist(artist);
+                }
             }
             return toOrgResponse(result, artist);
         } catch (KernelClientException ex) {

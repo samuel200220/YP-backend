@@ -106,6 +106,15 @@ ksm:
       group-id: ${KSM_KERNEL_KAFKA_GROUP_ID:yowpainter-backend}
 
 # ======================================================
+# YOWYOB SEARCH (Indexation moteur de recherche global)
+# ======================================================
+
+yowyob:
+  search:
+    enabled: ${YOWYOB_SEARCH_ENABLED:true}
+    base-url: ${YOWYOB_SEARCH_BASE_URL:https://search-dev.yowyob.com}
+
+# ======================================================
 # APPLICATION
 # ======================================================
 

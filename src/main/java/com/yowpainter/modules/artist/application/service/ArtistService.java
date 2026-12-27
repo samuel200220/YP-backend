@@ -30,6 +30,9 @@ public class ArtistService {
     private final KernelAuthPort kernelAuthPort;
     private final TenantMigrationService tenantMigrationService;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.yowpainter.modules.search.application.service.YowYobSearchSyncService searchSyncService;
+
     public ArtistResponse getArtistBySlug(String slug) {
         Artist artist = artistRepository.findBySlug(slug)
                 .orElseThrow(() -> new IllegalArgumentException("Artiste non trouve avec le slug: " + slug));
@@ -134,7 +137,11 @@ public class ArtistService {
         artist.setBannerUrl(request.getBannerUrl());
         artist.setLocation(request.getLocation());
 
-        return mapToResponse(artistRepository.save(artist));
+        Artist saved = artistRepository.save(artist);
+        if (searchSyncService != null) {
+            searchSyncService.syncArtist(saved);
+        }
+        return mapToResponse(saved);
     }
 
     public ArtistAnalyticsResponse getArtistAnalytics(String email) {
