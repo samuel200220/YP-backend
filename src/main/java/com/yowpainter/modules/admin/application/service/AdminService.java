@@ -32,6 +32,9 @@ public class AdminService {
     private final JdbcTemplate jdbc;
     private final PaymentService paymentService;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.yowpainter.modules.search.application.service.YowYobSearchSyncService searchSyncService;
+
     public List<Map<String, Object>> getAllTenants() {
         return artistRepository.findAll().stream().map(artist -> {
             Map<String, Object> map = new HashMap<>();
@@ -50,7 +53,10 @@ public class AdminService {
         Artist artist = artistRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Artiste non trouvé"));
         artist.setStatus(status);
-        artistRepository.save(artist);
+        Artist saved = artistRepository.save(artist);
+        if (searchSyncService != null) {
+            searchSyncService.syncArtist(saved);
+        }
     }
 
     public List<Map<String, Object>> getAllUsers() {
@@ -70,6 +76,9 @@ public class AdminService {
             throw new IllegalArgumentException("Utilisateur non trouvé");
         }
         userRepository.deleteById(id);
+        if (searchSyncService != null) {
+            searchSyncService.deleteArtist(id);
+        }
     }
 
     /**

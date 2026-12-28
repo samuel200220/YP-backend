@@ -43,6 +43,9 @@ public class ArtworkService {
     @org.springframework.beans.factory.annotation.Autowired
     private org.springframework.core.env.Environment environment;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.yowpainter.modules.search.application.service.YowYobSearchSyncService searchSyncService;
+
     @org.springframework.beans.factory.annotation.Value("${app.artwork.video.max-size:52428800}")
     private long maxVideoSize;
 
@@ -161,7 +164,11 @@ public class ArtworkService {
 
         addImagesToArtwork(artwork, request.getImageUrls());
         addVideosToArtwork(artwork, request.getVideoUrls());
-        return mapToResponse(artworkRepository.save(artwork));
+        Artwork saved = artworkRepository.save(artwork);
+        if (searchSyncService != null && (saved.getStatus() == ArtworkStatus.PUBLISHED || saved.getStatus() == ArtworkStatus.ON_SALE)) {
+            searchSyncService.syncArtwork(saved, artist);
+        }
+        return mapToResponse(saved);
     }
 
     @Transactional(readOnly = true)
@@ -447,7 +454,11 @@ public class ArtworkService {
         addImagesToArtwork(artwork, request.getImageUrls());
         addVideosToArtwork(artwork, request.getVideoUrls());
 
-        return mapToResponse(artworkRepository.save(artwork));
+        Artwork saved = artworkRepository.save(artwork);
+        if (searchSyncService != null && (saved.getStatus() == ArtworkStatus.PUBLISHED || saved.getStatus() == ArtworkStatus.ON_SALE)) {
+            searchSyncService.syncArtwork(saved, artist);
+        }
+        return mapToResponse(saved);
     }
 
     @Transactional
@@ -471,7 +482,10 @@ public class ArtworkService {
             productRepository.save(product);
         });
 
-        artworkRepository.save(artwork);
+        Artwork saved = artworkRepository.save(artwork);
+        if (searchSyncService != null) {
+            searchSyncService.syncArtwork(saved, artist);
+        }
     }
 
     @Transactional
@@ -484,6 +498,11 @@ public class ArtworkService {
             }
         }
         artworkRepository.deleteAll(artworks);
+        if (searchSyncService != null) {
+            for (Artwork artwork : artworks) {
+                searchSyncService.deleteArtwork(artwork.getId());
+            }
+        }
     }
 
     @Transactional
@@ -509,6 +528,11 @@ public class ArtworkService {
             });
         }
         artworkRepository.saveAll(artworks);
+        if (searchSyncService != null) {
+            for (Artwork artwork : artworks) {
+                searchSyncService.syncArtwork(artwork, artist);
+            }
+        }
     }
 
     @Transactional(readOnly = true)

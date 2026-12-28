@@ -566,4 +566,22 @@ public class TestKernelConfiguration {
             }
         };
     }
+
+    @Bean
+    @Primary
+    com.yowpainter.shared.search.YowYobSearchIndexPort testYowYobSearchIndexPort() {
+        return new com.yowpainter.shared.search.YowYobSearchIndexPort() {
+            @Override
+            public void indexDocument(String collection, String id, Map<String, Object> document) {
+            }
+
+            @Override
+            public void deleteDocument(String collection, String id) {
+            }
+
+            @Override
+            public void bulkIndex(String collection, List<Map<String, Object>> documents) {
+            }
+        };
+    }
 }

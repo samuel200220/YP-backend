@@ -107,13 +107,22 @@ ksm:
       group-id: ${KSM_KERNEL_KAFKA_GROUP_ID:yowpainter-backend}
 
 # ======================================================
+# YOWYOB SEARCH (Indexation moteur de recherche global)
+# ======================================================
+
+yowyob:
+  search:
+    enabled: ${YOWYOB_SEARCH_ENABLED:true}
+    base-url: ${YOWYOB_SEARCH_BASE_URL:https://search-dev.yowyob.com}
+
+# ======================================================
 # APPLICATION
 # ======================================================
 
 app:
   frontend-url: ${FRONTEND_URL:http://localhost:3000}
   cors:
-    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000,http://*.localhost:3000,http://localhost:3001,http://*.localhost:3001,https://yp-frontend.vercel.app,https://*.yp-frontend.vercel.app}
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000,http://*.localhost:3000,http://localhost:3001,http://*.localhost:3001,https://yp-frontend.vercel.app,https://*.yp-frontend.vercel.app,https://painter-dev.yowyob.com,https://*.painter-dev.yowyob.com}
 
   # URL publique du backend : le kernel l'utilise pour notifier l'issue d'un
   # paiement sur /api/payment/callback. Doit etre joignable depuis le kernel.

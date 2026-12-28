@@ -82,7 +82,8 @@ sequenceDiagram
 
 ```bash
 # Kernel Core
-KSM_KERNEL_BASE_URL=https://kernel-core-dev.yowyob.com
+KSM_KERNEL_BASE_URL=https://kernel-core-dev.yowyob.com/kernel-api
+KSM_KERNEL_JWK_SET_URI=https://kernel-core-dev.yowyob.com/kernel-api/.well-known/jwks.json
 KSM_KERNEL_CLIENT_ID=<votre client id valide>
 KSM_KERNEL_API_KEY=<votre api key active>
 KSM_KERNEL_TENANT_ID=<tenant partagé avec YowYob Payment>
