@@ -31,8 +31,6 @@ import java.util.List;
 @Order(2)
 public class ClaudeExerciseTutor implements ExerciseTutorPort {
 
-    private static final String MODEL = "claude-opus-5-5";
-
     private static final String SYSTEM = """
             Tu es professeur de peinture sur une plateforme d'apprentissage. Tu reponds en francais, \
             avec bienveillance et franchise, en t'adressant au visiteur avec « vous ». \
@@ -46,12 +44,15 @@ public class ClaudeExerciseTutor implements ExerciseTutorPort {
 
     private final String apiKey;
     private final boolean enabled;
+    private final String model;
     private volatile AnthropicClient client;
 
     public ClaudeExerciseTutor(@Value("${ANTHROPIC_API_KEY:}") String apiKey,
-                               @Value("${ATELIER_AI_ENABLED:false}") boolean enabled) {
+                               @Value("${ATELIER_AI_ENABLED:false}") boolean enabled,
+                               @Value("${ANTHROPIC_MODEL:claude-sonnet-4-5}") String model) {
         this.apiKey = apiKey.strip();
         this.enabled = enabled;
+        this.model = model.strip();
     }
 
     @Override
@@ -123,7 +124,7 @@ public class ClaudeExerciseTutor implements ExerciseTutorPort {
 
     private <T> T ask(Class<T> shape, List<BetaContentBlockParam> content) {
         StructuredMessageCreateParams<T> params = MessageCreateParams.builder()
-                .model(MODEL)
+                .model(model)
                 .maxTokens(16000L)
                 .system(SYSTEM)
                 // En cas de refus du modele, l'API relance sur un modele de repli.

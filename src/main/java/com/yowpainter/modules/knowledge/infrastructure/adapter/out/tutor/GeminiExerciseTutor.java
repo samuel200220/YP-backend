@@ -44,7 +44,7 @@ public class GeminiExerciseTutor implements ExerciseTutorPort {
 
     public GeminiExerciseTutor(
             @Value("${GEMINI_API_KEY:}") String apiKey,
-            @Value("${GEMINI_MODEL:gemini-3.8-flash}") String model,
+            @Value("${GEMINI_MODEL:gemini-2.5-flash}") String model,
             @Value("${app.atelier.gemini-url:https://generativelanguage.googleapis.com/v1beta/interactions}") String apiUrl) {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(Duration.ofSeconds(5));

@@ -47,8 +47,9 @@ public class KnowledgeTaxonomyService {
 
     @Transactional(readOnly = true)
     public List<CategoryResponse> listCategories() {
-        Map<UUID, Long> counts = sheetRepository.countPublishedByCategory();
-        return categoryRepository.findAllOrdered().stream()
+        List<KnowledgeCategory> all = categoryRepository.findAllOrdered();
+        Map<UUID, Long> counts = aggregateDescendantCounts(all, sheetRepository.countPublishedByCategory());
+        return all.stream()
                 .map(category -> toCategoryResponse(category, counts))
                 .toList();
     }
@@ -57,7 +58,7 @@ public class KnowledgeTaxonomyService {
     @Transactional(readOnly = true)
     public List<CategoryResponse> getCategoryTree() {
         List<KnowledgeCategory> all = categoryRepository.findAllOrdered();
-        Map<UUID, Long> counts = sheetRepository.countPublishedByCategory();
+        Map<UUID, Long> counts = aggregateDescendantCounts(all, sheetRepository.countPublishedByCategory());
         Map<UUID, CategoryResponse> byId = new LinkedHashMap<>();
         for (KnowledgeCategory category : all) {
             CategoryResponse response = toCategoryResponse(category, counts);
@@ -78,7 +79,44 @@ public class KnowledgeTaxonomyService {
 
     @Transactional(readOnly = true)
     public CategoryResponse getCategoryBySlug(String slug) {
-        return toCategoryResponse(requireCategoryBySlug(slug), sheetRepository.countPublishedByCategory());
+        KnowledgeCategory target = requireCategoryBySlug(slug);
+        List<KnowledgeCategory> all = categoryRepository.findAllOrdered();
+        Map<UUID, Long> counts = aggregateDescendantCounts(all, sheetRepository.countPublishedByCategory());
+        return toCategoryResponse(target, counts);
+    }
+
+    /** Agrege les compteurs de fiches publiees en incluant toutes les sous-categories descendantes. */
+    private Map<UUID, Long> aggregateDescendantCounts(List<KnowledgeCategory> all, Map<UUID, Long> directCounts) {
+        Map<UUID, List<UUID>> childrenByParent = new LinkedHashMap<>();
+        for (KnowledgeCategory category : all) {
+            if (category.getParentId() != null) {
+                childrenByParent.computeIfAbsent(category.getParentId(), k -> new ArrayList<>()).add(category.getId());
+            }
+        }
+        Map<UUID, Long> aggregated = new LinkedHashMap<>();
+        for (KnowledgeCategory category : all) {
+            computeSubtreeCount(category.getId(), directCounts, childrenByParent, aggregated, new HashSet<>());
+        }
+        return aggregated;
+    }
+
+    private long computeSubtreeCount(UUID id, Map<UUID, Long> directCounts,
+                                     Map<UUID, List<UUID>> childrenByParent,
+                                     Map<UUID, Long> memo, Set<UUID> visiting) {
+        Long cached = memo.get(id);
+        if (cached != null) {
+            return cached;
+        }
+        if (!visiting.add(id)) {
+            return 0L;
+        }
+        long total = directCounts.getOrDefault(id, 0L);
+        for (UUID childId : childrenByParent.getOrDefault(id, List.of())) {
+            total += computeSubtreeCount(childId, directCounts, childrenByParent, memo, visiting);
+        }
+        visiting.remove(id);
+        memo.put(id, total);
+        return total;
     }
 
     /**
