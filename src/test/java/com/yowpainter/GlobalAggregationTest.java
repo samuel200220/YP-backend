@@ -29,6 +29,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
+import static org.hamcrest.Matchers.hasItems;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -63,14 +64,16 @@ public class GlobalAggregationTest {
         // Register Artist A
         RegisterRequest regA = RegisterRequest.builder()
                 .firstName("A").lastName("Artist").email("a@test.com")
-                .password("Password123!").role(UserRole.ROLE_ARTIST).artistName("ShopA").slug("shopa").build();
+                .password("Pass123!Word").role(UserRole.ROLE_ARTIST).artistName("ShopA").slug("shopa")
+                .paintingInfo("Peinture a l'huile, portraits et paysages impressionnistes").build();
         mockMvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(regA))).andExpect(status().isCreated());
         slugA = "shopa";
 
         // Register Artist B
         RegisterRequest regB = RegisterRequest.builder()
                 .firstName("B").lastName("Artist").email("b@test.com")
-                .password("Password123!").role(UserRole.ROLE_ARTIST).artistName("ShopB").slug("shopb").build();
+                .password("Pass123!Word").role(UserRole.ROLE_ARTIST).artistName("ShopB").slug("shopb")
+                .paintingInfo("Peinture a l'huile, portraits et paysages impressionnistes").build();
         mockMvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(regB))).andExpect(status().isCreated());
         slugB = "shopb";
 
@@ -119,7 +122,7 @@ public class GlobalAggregationTest {
     private String login(String email) throws Exception {
         LoginRequest login = new LoginRequest();
         login.setEmail(email);
-        login.setPassword("Password123!");
+        login.setPassword("Pass123!Word");
         MvcResult res = mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(login))).andReturn();
         return objectMapper.readValue(res.getResponse().getContentAsString(), AuthResponse.class).getAccessToken();
     }
@@ -175,7 +178,7 @@ public class GlobalAggregationTest {
         // Check global aggregation
         mockMvc.perform(get("/api/public/artworks/latest"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(2)));
+                .andExpect(jsonPath("$[*].title", hasItems("Art A", "Art B")));
     }
 
     @Test

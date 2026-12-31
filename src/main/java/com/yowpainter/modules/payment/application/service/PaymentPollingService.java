@@ -9,6 +9,8 @@ import com.yowpainter.shared.context.OrganizationContext;
 import com.yowpainter.shared.tenant.TenantTransactionExecutor;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
@@ -33,9 +35,20 @@ public class PaymentPollingService {
     private final ArtistRepositoryPort artistRepository;
     private final TenantTransactionExecutor tenantTransactionExecutor;
 
+    private volatile boolean applicationReady;
+
+    @EventListener(ApplicationReadyEvent.class)
+    public void onApplicationReady() {
+        applicationReady = true;
+    }
+
     /** Toutes les 5 minutes, on rattrape les paiements en attente depuis plus de 3 min. */
     @Scheduled(fixedDelay = 300000)
     public void pollPendingPayments() {
+        if (!applicationReady) {
+            return;
+        }
+
         List<Artist> activeArtists;
         try {
             activeArtists = artistRepository.findByStatus("ACTIVE");

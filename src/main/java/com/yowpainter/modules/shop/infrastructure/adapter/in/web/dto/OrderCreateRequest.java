@@ -1,5 +1,6 @@
 package com.yowpainter.modules.shop.infrastructure.adapter.in.web.dto;
 
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
@@ -18,6 +19,7 @@ public class OrderCreateRequest {
     @NotNull(message = "L'ID du produit est requis")
     private UUID productId;
 
+    @Min(value = 1, message = "La quantite doit etre d'au moins 1")
     @Builder.Default
     private int quantity = 1;
 

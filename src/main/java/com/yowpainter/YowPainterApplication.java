@@ -9,19 +9,30 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 public class YowPainterApplication {
 
     public static void main(String[] args) {
-        loadEnvFile(".env");
         loadEnvFile(".env.local");
+        loadEnvFile(".env");
         runLiquibaseMigrations();
         SpringApplication.run(YowPainterApplication.class, args);
     }
 
     private static void runLiquibaseMigrations() {
-        String url = resolveConfig("SPRING_DATASOURCE_URL");
-        String user = resolveConfig("SPRING_DATASOURCE_USERNAME");
-        String pass = resolveConfig("SPRING_DATASOURCE_PASSWORD");
-        if (url == null || url.isEmpty()) {
-            return;
+        String url = getConfigValue("SPRING_DATASOURCE_URL", null);
+        if (url == null) {
+            String host = getConfigValue("PGHOST", null);
+            if (host == null) {
+                return;
+            }
+            String port = getConfigValue("PGPORT", "5432");
+            String databaseName = getConfigValue("PGDATABASE", "postgres");
+            url = "jdbc:postgresql://" + host + ":" + port + "/" + databaseName;
         }
+        String user = getConfigValue(
+                "SPRING_DATASOURCE_USERNAME",
+                getConfigValue("PGUSER", "postgres"));
+        String pass = getConfigValue(
+                "SPRING_DATASOURCE_PASSWORD",
+                getConfigValue("PGPASSWORD", ""));
+
         System.out.println("Running programmatic Liquibase migrations on public schema...");
         try (java.sql.Connection connection = java.sql.DriverManager.getConnection(url, user, pass)) {
             liquibase.database.Database database = liquibase.database.DatabaseFactory.getInstance()
@@ -37,17 +48,16 @@ public class YowPainterApplication {
             }
             System.out.println("Programmatic Liquibase migrations completed successfully.");
         } catch (Exception e) {
-            System.err.println("Failed to run Liquibase migrations: " + e.getMessage());
-            e.printStackTrace();
+            throw new IllegalStateException("Failed to run Liquibase migrations", e);
         }
     }
 
-    private static String resolveConfig(String key) {
-        String value = System.getProperty(key);
-        if (value != null && !value.isBlank()) {
-            return value;
+    private static String getConfigValue(String name, String defaultValue) {
+        String value = System.getProperty(name);
+        if (value == null || value.isBlank()) {
+            value = System.getenv(name);
         }
-        return System.getenv(key);
+        return value == null || value.isBlank() ? defaultValue : value.trim();
     }
 
     private static void loadEnvFile(String filename) {
@@ -71,7 +81,9 @@ public class YowPainterApplication {
                     } else if (value.startsWith("'") && value.endsWith("'") && value.length() >= 2) {
                         value = value.substring(1, value.length() - 1);
                     }
-                    System.setProperty(key, value);
+                    if (System.getenv(key) == null && System.getProperty(key) == null) {
+                        System.setProperty(key, value);
+                    }
                 }
             }
         } catch (java.io.IOException e) {

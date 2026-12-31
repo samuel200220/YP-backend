@@ -35,7 +35,7 @@ public class ArtistController {
     }
 
     @GetMapping("/public/artists/search")
-    @Operation(summary = "Rechercher des artistes par nom ou slug")
+    @Operation(summary = "Rechercher des artistes par nom, slug ou specialite")
     public ResponseEntity<List<ArtistResponse>> searchArtists(@RequestParam String q) {
         return ResponseEntity.ok(artistService.searchArtists(q));
     }

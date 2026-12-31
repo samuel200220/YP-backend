@@ -5,6 +5,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.util.List;
 import java.util.UUID;
 
 @Data
@@ -23,4 +24,7 @@ public class ArtistResponse {
     private String bannerUrl;
     private String location;
     private String status;
+    private List<String> specialties;
+    private Double latitude;
+    private Double longitude;
 }

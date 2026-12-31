@@ -1,9 +1,11 @@
 package com.yowpainter.modules.auth.application.service;
 
+import com.yowpainter.modules.artist.domain.model.ArtistRegistrationStatus;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import com.yowpainter.config.KernelProperties;
 import com.yowpainter.modules.artist.domain.model.Artist;
 import com.yowpainter.modules.auth.application.port.out.KernelAuthPort;
 import com.yowpainter.modules.auth.infrastructure.adapter.in.web.dto.AdminRegisterRequest;
@@ -25,8 +27,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.yowpainter.shared.tenant.TenantMigrationService;
-import com.yowpainter.shared.kernel.KernelStatusResolver;
 import com.yowpainter.shared.kernel.KernelOrganizationResolver;
+import com.yowpainter.shared.kernel.KernelStatusResolver;
 
 @Service
 @RequiredArgsConstructor
@@ -41,6 +43,7 @@ public class AuthService {
     private final RefreshTokenService refreshTokenService;
     private final EmailService emailService;
     private final KernelAuthPort kernelAuthPort;
+    private final KernelProperties kernelProperties;
     private final KernelArtistRegistrationService kernelArtistRegistrationService;
     private final KernelBuyerRegistrationService kernelBuyerRegistrationService;
     private final KernelAdminRegistrationService kernelAdminRegistrationService;
@@ -106,7 +109,11 @@ public class AuthService {
             if (artist.isPresent()) {
                 kernelArtistRegistrationService.applyEmailConfirmedArtist(artist.get(), confirmed);
                 Artist updatedArtist = artistRepository.findByEmail(confirmed.email()).orElse(artist.get());
-                AuthResponse response = KernelAuthMapper.toAuthResponse(confirmed, updatedArtist);
+                AuthResponse response = KernelAuthMapper.toAuthResponse(
+                        confirmed,
+                        updatedArtist,
+                        kernelProperties.baseUrl()
+                );
                 if (kernelArtistRegistrationService.isArtistActive(updatedArtist)) {
                     response.setMessage("E-mail verifie. Votre espace artiste est actif, vous pouvez vous connecter.");
                 } else {
@@ -121,7 +128,11 @@ public class AuthService {
                     .filter(user -> user.getRole() == UserRole.ROLE_BUYER);
             if (buyer.isPresent()) {
                 kernelBuyerRegistrationService.applyEmailConfirmedBuyer(buyer.get(), confirmed);
-                AuthResponse response = KernelAuthMapper.toAuthResponse(confirmed, buyer.get());
+                AuthResponse response = KernelAuthMapper.toAuthResponse(
+                        confirmed,
+                        buyer.get(),
+                        kernelProperties.baseUrl()
+                );
                 response.setMessage("E-mail verifie. Vous pouvez vous connecter.");
                 return response;
             }
@@ -147,7 +158,7 @@ public class AuthService {
                     request.getPassword()
             );
             AppUser user = resolveLocalUserAfterLogin(loginResult);
-            return KernelAuthMapper.toAuthResponse(loginResult, user);
+            return KernelAuthMapper.toAuthResponse(loginResult, user, kernelProperties.baseUrl());
         } catch (KernelClientException ex) {
             throw new IllegalArgumentException(
                     ex.getMessage() != null ? ex.getMessage() : "Email ou mot de passe invalide"
@@ -159,7 +170,7 @@ public class AuthService {
     public AuthResponse refreshToken(String requestToken) {
         KernelAuthPort.KernelLoginResult refreshed = kernelAuthPort.refresh(requestToken);
         AppUser user = syncLocalUserLink(refreshed);
-        return KernelAuthMapper.toAuthResponse(refreshed, user);
+        return KernelAuthMapper.toAuthResponse(refreshed, user, kernelProperties.baseUrl());
     }
 
     @Transactional
@@ -354,6 +365,8 @@ public class AuthService {
         }
 
         String newStatus = resolveLoginStatus(artist, loginResult);
+        newStatus = ArtistRegistrationStatus.guardActivation(
+                oldStatus, newStatus, kernelProperties.autoProvisionArtists());
         artist.setStatus(newStatus);
 
         if (com.yowpainter.modules.artist.domain.model.ArtistRegistrationStatus.ACTIVE.equalsIgnoreCase(newStatus)

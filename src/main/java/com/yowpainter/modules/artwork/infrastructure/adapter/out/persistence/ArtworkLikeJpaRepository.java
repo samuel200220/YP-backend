@@ -8,4 +8,7 @@ public interface ArtworkLikeJpaRepository extends JpaRepository<ArtworkLike, jav
 
     @org.springframework.data.jpa.repository.Query("SELECT l FROM ArtworkLike l WHERE l.artwork.id = :artworkId AND l.user.id = :userId")
     java.util.Optional<ArtworkLike> findByArtworkIdAndUserId(@org.springframework.data.repository.query.Param("artworkId") UUID artworkId, @org.springframework.data.repository.query.Param("userId") UUID userId);
+
+    @org.springframework.data.jpa.repository.Query("SELECT l FROM ArtworkLike l WHERE l.user.id = :userId ORDER BY l.createdAt DESC")
+    java.util.List<ArtworkLike> findByUserId(@org.springframework.data.repository.query.Param("userId") UUID userId);
 }

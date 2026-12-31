@@ -164,6 +164,18 @@ public class KernelCommerceService {
                     throw new IllegalStateException("Produit non synchronise avec le kernel");
                 }
 
+                // Regles de vente verifiees avant de creer quoi que ce soit dans le kernel.
+                if (request.getQuantity() < 1) {
+                    throw new IllegalArgumentException("La quantite doit etre d'au moins 1");
+                }
+                if (!product.isActive() || product.getStockQuantity() < 1) {
+                    throw new IllegalArgumentException("« " + product.getName() + " » est en rupture de stock");
+                }
+                if (request.getQuantity() > product.getStockQuantity()) {
+                    throw new IllegalArgumentException("Stock insuffisant pour « " + product.getName()
+                            + " » : " + product.getStockQuantity() + " disponible(s)");
+                }
+
                 String accessToken = requireAccessToken();
                 KernelSalesPort.SalesOrderView kernelOrder = kernelSalesPort.createOrder(
                         new KernelSalesPort.CreateSalesOrderCommand(
@@ -177,6 +189,7 @@ public class KernelCommerceService {
                         accessToken
                 );
 
+                // L'article est reserve des la commande ; une commande abandonnee le remet en stock.
                 product.setStockQuantity(product.getStockQuantity() - qty);
                 if (product.getStockQuantity() <= 0 && product.getArtwork() != null) {
                     Artwork artwork = product.getArtwork();
@@ -189,7 +202,8 @@ public class KernelCommerceService {
                         .buyerId(buyer.getId())
                         .shippingAddress(request.getShippingAddress())
                         .status(mapKernelStatus(kernelOrder.status()))
-                        .totalAmount(kernelOrder.totalAmount() != null ? kernelOrder.totalAmount() : product.getPrice().multiply(BigDecimal.valueOf(qty)))
+                        .totalAmount(kernelOrder.totalAmount() != null ? kernelOrder.totalAmount()
+                                : product.getPrice().multiply(BigDecimal.valueOf(qty)))
                         .kernelSalesOrderId(kernelOrder.id())
                         .organizationId(product.getOrganizationId())
                         .build();
@@ -232,9 +246,14 @@ public class KernelCommerceService {
 
     @Transactional(readOnly = true)
     public OrderResponse getOrderById(UUID orderId) {
+        // Le navigateur envoie l'organisation de l'utilisateur (X-Organization-Id) : pour un acheteur ce
+        // n'est pas celle du vendeur. On l'essaie d'abord, sinon on cherche chez tous les peintres.
         if (OrganizationContext.getOrganizationId() != null) {
-            return mapToOrderResponse(orderRepository.findById(orderId)
-                    .orElseThrow(() -> new IllegalArgumentException("Commande non trouvée")));
+            java.util.Optional<OrderResponse> own = tenantTransactionExecutor.execute(
+                    () -> orderRepository.findById(orderId).map(this::mapToOrderResponse));
+            if (own != null && own.isPresent()) {
+                return own.get();
+            }
         }
 
         List<Artist> activeArtists = artistRepository.findByStatus("ACTIVE");

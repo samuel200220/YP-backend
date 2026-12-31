@@ -1,16 +1,33 @@
-# Cree la ClientApplication "yowpainter-backend" dans le kernel local.
-# Pre-requis : kernel sur http://localhost:8080 avec bootstrap platform-admin actif.
-
-param(
-    [string]$KernelBaseUrl = "http://localhost:8080",
-    [string]$TenantId = "11111111-1111-1111-1111-111111111111",
-    [string]$BootstrapClientId = "dev-platform-backend",
-    [string]$BootstrapApiKey = "dev-api-key",
-    [string]$YowPainterClientId = "yowpainter-backend",
-    [string]$YowPainterClientSecret = "yowpainter-local-dev-secret-2026"
-)
+# Cree la ClientApplication YowPainter a partir des variables d'environnement.
 
 $ErrorActionPreference = "Stop"
+$backendRoot = Resolve-Path (Join-Path $PSScriptRoot "..")
+. (Join-Path $PSScriptRoot "Import-EnvironmentFile.ps1")
+Import-EnvironmentFile -Path (Join-Path $backendRoot ".env.local")
+
+$requiredVariables = @(
+    "KSM_KERNEL_BASE_URL",
+    "KSM_KERNEL_TENANT_ID",
+    "KSM_KERNEL_BOOTSTRAP_ADMIN_USERNAME",
+    "KSM_KERNEL_BOOTSTRAP_ADMIN_PASSWORD",
+    "KSM_KERNEL_BOOTSTRAP_CLIENT_ID",
+    "KSM_KERNEL_BOOTSTRAP_API_KEY",
+    "KSM_KERNEL_CLIENT_ID",
+    "KSM_KERNEL_API_KEY"
+)
+foreach ($name in $requiredVariables) {
+    if ([string]::IsNullOrWhiteSpace([System.Environment]::GetEnvironmentVariable($name, "Process"))) {
+        throw "La variable d'environnement $name est requise."
+    }
+}
+
+$kernelBaseUrl = $env:KSM_KERNEL_BASE_URL.TrimEnd("/")
+$tenantId = $env:KSM_KERNEL_TENANT_ID
+$bootstrapHeaders = @{
+    "X-Client-Id" = $env:KSM_KERNEL_BOOTSTRAP_CLIENT_ID
+    "X-Api-Key"   = $env:KSM_KERNEL_BOOTSTRAP_API_KEY
+    "X-Tenant-Id" = $tenantId
+}
 
 function Invoke-KernelJson {
     param(
@@ -31,22 +48,16 @@ function Invoke-KernelJson {
     return Invoke-RestMethod @params
 }
 
-$bootstrapHeaders = @{
-    "X-Client-Id" = $BootstrapClientId
-    "X-Api-Key"   = $BootstrapApiKey
-    "X-Tenant-Id" = $TenantId
-}
-
-Write-Host "Connexion platform-admin sur $KernelBaseUrl ..."
-$login = Invoke-KernelJson -Method POST -Uri "$KernelBaseUrl/api/auth/login" -Headers $bootstrapHeaders -Body @{
-    principal = "platform-admin"
-    password  = "281kFEOhFYuj7n9cfgGp"
+Write-Host "Connexion platform-admin sur $kernelBaseUrl ..."
+$login = Invoke-KernelJson -Method POST -Uri "$kernelBaseUrl/api/auth/login" -Headers $bootstrapHeaders -Body @{
+    principal = $env:KSM_KERNEL_BOOTSTRAP_ADMIN_USERNAME
+    password  = $env:KSM_KERNEL_BOOTSTRAP_ADMIN_PASSWORD
 }
 
 $accessToken = $login.data.accessToken
 if (-not $accessToken -and $login.data.mfaToken) {
     Write-Host "MFA requis. Confirmation avec codePreview ..."
-    $mfa = Invoke-KernelJson -Method POST -Uri "$KernelBaseUrl/api/auth/login/mfa/confirm" -Headers $bootstrapHeaders -Body @{
+    $mfa = Invoke-KernelJson -Method POST -Uri "$kernelBaseUrl/api/auth/login/mfa/confirm" -Headers $bootstrapHeaders -Body @{
         mfaToken = $login.data.mfaToken
         code     = $login.data.codePreview
     }
@@ -60,13 +71,13 @@ if (-not $accessToken) {
 $adminHeaders = $bootstrapHeaders.Clone()
 $adminHeaders["Authorization"] = "Bearer $accessToken"
 
-Write-Host "Creation ClientApplication $YowPainterClientId ..."
+Write-Host "Creation ClientApplication $env:KSM_KERNEL_CLIENT_ID ..."
 try {
-    $created = Invoke-KernelJson -Method POST -Uri "$KernelBaseUrl/api/client-applications" -Headers $adminHeaders -Body @{
-        clientId        = $YowPainterClientId
+    Invoke-KernelJson -Method POST -Uri "$kernelBaseUrl/api/client-applications" -Headers $adminHeaders -Body @{
+        clientId        = $env:KSM_KERNEL_CLIENT_ID
         name            = "YowPainter Backend"
         description     = "Backend marketplace YowPainter connecte au kernel"
-        clientSecret    = $YowPainterClientSecret
+        clientSecret    = $env:KSM_KERNEL_API_KEY
         allowedServices = @(
             "ORGANIZATION",
             "SETTINGS",
@@ -76,33 +87,21 @@ try {
             "NOTIFICATION",
             "ADMINISTRATION"
         )
-    }
-    Write-Host "ClientApplication creee. clientId=$YowPainterClientId"
-    if ($created.data.clientSecret) {
-        Write-Host "Secret genere par le kernel (a copier dans .env.local) : $($created.data.clientSecret)"
-    }
+    } | Out-Null
+    Write-Host "ClientApplication creee. clientId=$env:KSM_KERNEL_CLIENT_ID"
 }
 catch {
     $responseBody = $_.ErrorDetails.Message
     if ($responseBody -match "MFA_REQUIRED_FOR_ADMIN") {
-        Write-Host ""
         Write-Host "Le compte platform-admin doit avoir le MFA active dans le kernel avant de creer une ClientApplication."
-        Write-Host "Contournement dev immediat : dans .env.local, utilisez :"
-        Write-Host "  KSM_KERNEL_CLIENT_ID=dev-platform-backend"
-        Write-Host "  KSM_KERNEL_API_KEY=dev-api-key"
-        exit 1
+        throw "Activation MFA requise pour le compte platform-admin."
     }
     $status = $_.Exception.Response.StatusCode.value__
     if ($status -eq 409) {
-        Write-Host "ClientApplication $YowPainterClientId existe deja. Verifiez que KSM_KERNEL_API_KEY dans .env.local correspond au secret kernel."
+        Write-Host "ClientApplication $env:KSM_KERNEL_CLIENT_ID existe deja. Verifiez KSM_KERNEL_API_KEY."
         exit 0
     }
     throw
 }
 
-Write-Host ""
-Write-Host "Variables .env.local recommandees :"
-Write-Host "KSM_KERNEL_BASE_URL=$KernelBaseUrl"
-Write-Host "KSM_KERNEL_CLIENT_ID=$YowPainterClientId"
-Write-Host "KSM_KERNEL_API_KEY=$YowPainterClientSecret"
-Write-Host "KSM_KERNEL_TENANT_ID=$TenantId"
+Write-Host "Client cree. KSM_KERNEL_API_KEY est configure dans l'environnement et n'est pas affiche."

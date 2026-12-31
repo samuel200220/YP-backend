@@ -1,5 +1,6 @@
 package com.yowpainter.modules.auth.application.service;
 
+import com.yowpainter.config.KernelProperties;
 import com.yowpainter.modules.artist.domain.port.out.ArtistRepositoryPort;
 import com.yowpainter.modules.auth.application.port.out.KernelAuthPort;
 import com.yowpainter.modules.auth.domain.model.AppUser;
@@ -41,6 +42,9 @@ class KernelAdminRegistrationServiceTest {
 
     @Mock
     private PasswordEncoder passwordEncoder;
+
+    @Mock
+    private KernelProperties kernelProperties;
 
     @InjectMocks
     private KernelAdminRegistrationService kernelAdminRegistrationService;

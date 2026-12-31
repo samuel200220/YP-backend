@@ -36,6 +36,7 @@ import java.util.UUID;
 public class KernelArtistRegistrationService {
 
     private static final String KERNEL_MANAGED_PASSWORD = "{KERNEL_MANAGED}";
+    static final int MIN_PAINTING_INFO_LENGTH = 30;
 
     private final KernelAuthPort kernelAuthPort;
     private final ArtistRepositoryPort artistRepository;
@@ -44,6 +45,12 @@ public class KernelArtistRegistrationService {
 
     @Transactional
     public AuthResponse registerArtist(RegisterRequest request) {
+        String paintingInfo = request.getPaintingInfo() == null ? "" : request.getPaintingInfo().strip();
+        if (paintingInfo.length() < MIN_PAINTING_INFO_LENGTH) {
+            throw new IllegalArgumentException("Decrivez votre genre de peinture ("
+                    + MIN_PAINTING_INFO_LENGTH + " caracteres minimum) : l'administrateur en a besoin pour vous valider");
+        }
+
         if (artistRepository.findByEmail(request.getEmail()).isPresent()) {
             throw new IllegalArgumentException("Un utilisateur avec cet email existe deja");
         }
@@ -85,6 +92,7 @@ public class KernelArtistRegistrationService {
                     .passwordHash(passwordEncoder.encode(KERNEL_MANAGED_PASSWORD))
                     .role(UserRole.ROLE_ARTIST)
                     .artistName(artistName)
+                    .bio(paintingInfo)
                     .slug(slug)
                     .status(resolveInitialStatus(signup))
                     .kernelUserId(signup.userId())
@@ -95,7 +103,7 @@ public class KernelArtistRegistrationService {
 
             artistRepository.save(artist);
 
-            AuthResponse response = KernelAuthMapper.toAuthResponse(signup, artist);
+            AuthResponse response = KernelAuthMapper.toAuthResponse(signup, artist, kernelProperties.baseUrl());
             response.setMessage(buildRegistrationMessage(signup));
             if (Boolean.FALSE.equals(signup.emailVerified())) {
                 response.setAccessToken(null);

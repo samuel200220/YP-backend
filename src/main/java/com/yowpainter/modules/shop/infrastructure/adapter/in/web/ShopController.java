@@ -91,17 +91,12 @@ public class ShopController {
         UUID buyerId = authenticatedUserResolver.requireUserId(authentication);
 
         OrderResponse order = shopService.getOrderById(id);
-        if (order.getBuyerId() != null && !order.getBuyerId().equals(buyerId)) {
-            throw new IllegalArgumentException("Cette commande n'appartient pas a l'utilisateur courant");
+        if (order.getBuyerId() == null || !order.getBuyerId().equals(buyerId)) {
+            throw new IllegalArgumentException("Cette commande n'appartient pas a votre compte");
         }
-        if (order.getStatus() == OrderStatus.PAID) {
-            throw new IllegalStateException("Cette commande a deja ete payee");
+        if (order.getStatus() != OrderStatus.PENDING_PAYMENT) {
+            throw new IllegalArgumentException("Cette commande n'est plus a payer");
         }
-        if (order.getStatus() == OrderStatus.CANCELLED || order.getStatus() == OrderStatus.REFUNDED) {
-            throw new IllegalStateException("Cette commande ne peut plus etre payee (" + order.getStatus() + ")");
-        }
-
-        // Le paiement doit etre rattache a l'organisation kernel de l'artiste vendeur.
         String artistSlug = order.getArtistSlug() != null
                 ? order.getArtistSlug()
                 : shopService.getArtistSlugForOrder(id);

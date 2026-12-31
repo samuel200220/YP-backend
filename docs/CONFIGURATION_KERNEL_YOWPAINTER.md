@@ -58,7 +58,7 @@ Certaines opérations YowPainter (inscription artiste, inscription admin, provis
 | Paramètre | Valeur locale typique |
 |-----------|----------------------|
 | Username | `platform-admin` |
-| Password | `PlatformAdmin!123` |
+| Password | À définir dans `KSM_KERNEL_BOOTSTRAP_ADMIN_PASSWORD` |
 | Rôle kernel | `SYSTEM_ADMIN` (bootstrap au démarrage du kernel) |
 
 **Prérequis MFA (kernel)** — les endpoints admin (`/api/client-applications`, `/api/administration/*`) exigent :
@@ -89,20 +89,16 @@ Ce script crée :
 
 | Champ kernel | Valeur |
 |--------------|--------|
-| `clientId` | `yowpainter-backend` |
-| `clientSecret` | `yowpainter-local-dev-secret-2026` |
+| `clientId` | `KSM_KERNEL_CLIENT_ID` |
+| `clientSecret` | `KSM_KERNEL_API_KEY` |
 | `allowedServices` | `ORGANIZATION`, `SETTINGS`, `COMMERCIAL`, `PRODUCT`, `SALES`, `NOTIFICATION`, `ADMINISTRATION` |
 
 > **Note** : `/api/files` (upload photos) n'est pas mappé à un service quota spécifique — il passe en service `CORE` côté kernel. Aucun service `FILE` à ajouter dans `allowedServices`.
 
 #### Option B — Dev rapide sans bootstrap
 
-Utiliser le client bootstrap kernel déjà présent :
-
-```bash
-KSM_KERNEL_CLIENT_ID=dev-platform-backend
-KSM_KERNEL_API_KEY=dev-api-key
-```
+Configurer `KSM_KERNEL_CLIENT_ID` et `KSM_KERNEL_API_KEY` avec les identifiants
+du client bootstrap déjà présent.
 
 Tous les services sont alors disponibles sans créer `yowpainter-backend`.
 
@@ -126,37 +122,18 @@ L'inscription admin YowPainter (`POST /api/admin/auth/register`) :
 
 ### 3.1 Fichier `.env.local`
 
-Copier `.env.example` → `.env.local` (ne **jamais** committer `.env.local`).
-
-Exemple aligné sur la config actuelle du projet :
+Copier `.env.example` vers `.env.local`, puis renseigner les valeurs propres à
+votre environnement. Ne jamais committer `.env.local` ni y inscrire des
+identifiants de production dans un exemple versionné.
 
 ```bash
-# Kernel
-KSM_KERNEL_BASE_URL=http://localhost:8080
-KSM_KERNEL_CLIENT_ID=yowpainter-backend
-KSM_KERNEL_API_KEY=yowpainter-local-dev-secret-2026
-KSM_KERNEL_TENANT_ID=11111111-1111-1111-1111-111111111111
-KSM_KERNEL_JWK_SET_URI=http://localhost:8080/.well-known/jwks.json
-KSM_KERNEL_DEFAULT_PLAN_CODE=COMMERCE
-KSM_KERNEL_DEFAULT_CURRENCY=XAF
-
-# Port backend (évite conflit avec kernel 8080)
-PORT=8090
-
-# CORS + emails
-FRONTEND_URL=http://localhost:3000
-
-# URL publique HTTPS du backend : active webhookUrl (/api/payment/webhook) en production.
-# En local (http://localhost), webhookUrl et returnUrl sont omis automatiquement (le polling prend le relais).
-BACKEND_URL=http://localhost:8090
-
-# Optionnel : organisation plateforme encaissant les abonnements PRO / ELITE via Caisse Yowyob.
-# KSM_KERNEL_PLATFORM_ORGANIZATION_ID=f0c5c382-1fa4-4ce5-ad02-e9e6128a03b7
-
-# Compte admin kernel (inscription artiste/admin, provision rôles, paiements)
-KSM_KERNEL_BOOTSTRAP_ADMIN_USERNAME=platform-admin
-KSM_KERNEL_BOOTSTRAP_ADMIN_PASSWORD=PlatformAdmin!123
+cp .env.example .env.local
 ```
+
+Au minimum, configurer `KSM_KERNEL_BASE_URL`, `KSM_KERNEL_CLIENT_ID`,
+`KSM_KERNEL_API_KEY` et `KSM_KERNEL_TENANT_ID`. En local, l'URL de base peut
+pointer vers le Kernel stub. `KSM_KERNEL_JWK_SET_URI` est facultative si elle
+peut être dérivée de l'URL de base.
 
 ### 3.2 Mapping vers `application.yml`
 
@@ -169,6 +146,9 @@ Les variables ci-dessus alimentent `ksm.kernel.*` dans `src/main/resources/appli
 | `KSM_KERNEL_API_KEY` | `ksm.kernel.api-key` | Header `X-Api-Key` |
 | `KSM_KERNEL_TENANT_ID` | `ksm.kernel.tenant-id` | Header `X-Tenant-Id` |
 | `KSM_KERNEL_JWK_SET_URI` | `ksm.kernel.jwk-set-uri` | Validation JWT RS256 |
+| `PORT` | `server.port` | Port HTTP du backend |
+| `FRONTEND_URL` | `app.frontend-url` | Origine frontend et liens courriel |
+| `CORS_ALLOWED_ORIGINS` | `app.cors.allowed-origins` | Origines autorisées séparées par des virgules |
 | `KSM_KERNEL_BOOTSTRAP_ADMIN_*` | `ksm.kernel.bootstrap-admin-*` | Session admin pour opérations privilégiées (dont paiements) |
 | `BACKEND_URL` | `app.backend-url` | `webhookUrl` (`/api/payment/webhook`) transmise au kernel si HTTPS public |
 | `KSM_KERNEL_PLATFORM_ORGANIZATION_ID` | `app.payment.platform-organization-id` | Organisation plateforme créditée pour les abonnements (`PRO`/`ELITE`) |
@@ -184,17 +164,25 @@ Les variables ci-dessus alimentent `ksm.kernel.*` dans `src/main/resources/appli
 - Swagger : `http://localhost:8090/swagger-ui.html`
 - Health : `http://localhost:8090/api/public/health`
 
+Le port par défaut est 8090; si `PORT` diffère, utiliser cette valeur dans
+l'URL.
+
 ### 3.4 Base de données YowPainter
 
 YowPainter conserve sa **propre base PostgreSQL** (profils `Artist` / `Buyer` / `Admin`, œuvres, commandes locales, etc.).
 
-Variables optionnelles si vous n'utilisez pas les défauts Render dans `application.yml` :
+Variables de connexion :
 
 ```bash
-SPRING_DATASOURCE_URL=jdbc:postgresql://...
-DB_USER=...
-DB_PASS=...
+PGHOST=localhost
+PGPORT=5432
+PGDATABASE=yowpainter_bd
+PGUSER=...
+PGPASSWORD=...
 ```
+
+`SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` et
+`SPRING_DATASOURCE_PASSWORD` peuvent remplacer ces paramètres.
 
 ---
 
@@ -326,7 +314,7 @@ curl http://localhost:8090/api/public/health
 
 ## 10. Production (rappels)
 
-- Générer un **secret fort** pour `KSM_KERNEL_API_KEY` (ne pas réutiliser `yowpainter-local-dev-secret-2026`).
+- Générer un secret fort et unique pour `KSM_KERNEL_API_KEY`.
 - Restreindre `allowedServices` au strict nécessaire.
 - Désactiver ou changer le mot de passe `platform-admin` bootstrap après provisioning.
 - `KSM_KERNEL_JWK_SET_URI` doit pointer vers le JWKS du kernel de production.

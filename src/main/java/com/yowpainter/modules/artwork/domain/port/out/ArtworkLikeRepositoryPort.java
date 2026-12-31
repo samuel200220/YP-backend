@@ -8,5 +8,6 @@ public interface ArtworkLikeRepositoryPort {
     java.util.Optional<ArtworkLike> findByArtworkIdAndUserId(UUID artworkId, UUID userId);
     ArtworkLike save(ArtworkLike like);
     void delete(ArtworkLike like);
+    java.util.List<ArtworkLike> findByUserId(UUID userId);
     long count();
 }

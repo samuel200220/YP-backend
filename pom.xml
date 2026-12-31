@@ -22,6 +22,12 @@
     </properties>
 
     <dependencies>
+        <!-- Correction des devoirs de l'atelier par Claude -->
+        <dependency>
+            <groupId>com.anthropic</groupId>
+            <artifactId>anthropic-java</artifactId>
+            <version>3.16.0</version>
+        </dependency>
         <!-- Spring Boot Web & Validation -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

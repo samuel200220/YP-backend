@@ -25,6 +25,7 @@ public final class ArtistRegistrationStatus {
 
     public static final String PENDING_EMAIL = "PENDING_EMAIL";
     public static final String EMAIL_VERIFIED = "EMAIL_VERIFIED";
+    public static final String PENDING_APPROVAL = "PENDING_APPROVAL";
     public static final String BA_PENDING_APPROVAL = "BA_PENDING_APPROVAL";
     public static final String BA_APPROVED = "BA_APPROVED";
     public static final String ORG_PENDING_APPROVAL = "ORG_PENDING_APPROVAL";
@@ -68,5 +69,25 @@ public final class ArtistRegistrationStatus {
 
     private static String safe(String status) {
         return status == null ? "" : status.trim();
+    }
+
+    /**
+     * Sans activation automatique, seul le super admin fait passer un artiste a {@code ACTIVE} :
+     * le rattachement Kernel (organisation + acteur) existe des l'inscription et ne vaut pas validation.
+     *
+     * @return le statut a enregistrer quand une synchronisation propose {@code candidate}
+     */
+    public static String guardActivation(String current, String candidate, boolean autoProvision) {
+        if (autoProvision || ACTIVE.equalsIgnoreCase(current) || !ACTIVE.equalsIgnoreCase(candidate)) {
+            return candidate;
+        }
+        if (PENDING_EMAIL.equalsIgnoreCase(current)
+                || EMAIL_VERIFIED.equalsIgnoreCase(current)
+                || BA_PENDING_APPROVAL.equalsIgnoreCase(current)
+                || BA_APPROVED.equalsIgnoreCase(current)
+                || ORG_PENDING_APPROVAL.equalsIgnoreCase(current)) {
+            return current;
+        }
+        return REJECTED.equalsIgnoreCase(current) ? current : PENDING_APPROVAL;
     }
 }

@@ -1,5 +1,6 @@
 package com.yowpainter.modules.artist.application.service;
 
+import com.yowpainter.modules.artist.domain.model.ArtistRegistrationStatus;
 import com.yowpainter.modules.artist.infrastructure.adapter.in.web.dto.ArtistAnalyticsResponse;
 import com.yowpainter.modules.artist.infrastructure.adapter.in.web.dto.ArtistResponse;
 import com.yowpainter.modules.artist.infrastructure.adapter.in.web.dto.ArtistUpdateRequest;
@@ -29,6 +30,7 @@ public class ArtistService {
     private final com.yowpainter.modules.event.domain.port.out.EventRepositoryPort eventRepository;
     private final KernelAuthPort kernelAuthPort;
     private final TenantMigrationService tenantMigrationService;
+    private final com.yowpainter.config.KernelProperties kernelProperties;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.yowpainter.modules.search.application.service.YowYobSearchSyncService searchSyncService;
@@ -47,9 +49,11 @@ public class ArtistService {
 
     public List<ArtistResponse> searchArtists(String query) {
         // Simple search logic for MVP
+        String needle = query.toLowerCase();
         return artistRepository.findAll().stream()
-                .filter(a -> a.getArtistName().toLowerCase().contains(query.toLowerCase()) || 
-                             a.getSlug().toLowerCase().contains(query.toLowerCase()))
+                .filter(a -> (a.getArtistName() != null && a.getArtistName().toLowerCase().contains(needle))
+                        || (a.getSlug() != null && a.getSlug().toLowerCase().contains(needle))
+                        || a.getSpecialtyList().stream().anyMatch(sp -> sp.toLowerCase().contains(needle)))
                 .map(this::mapToResponse)
                 .collect(Collectors.toList());
     }
@@ -67,8 +71,10 @@ public class ArtistService {
     @Transactional
     public ArtistResponse getMyProfileWithSync(Artist artist, String accessToken) {
         if (artist.getOrganizationId() != null && artist.getKernelActorId() != null) {
-            if (!"ACTIVE".equalsIgnoreCase(artist.getStatus())) {
-                artist.setStatus("ACTIVE");
+            String synced = ArtistRegistrationStatus.guardActivation(
+                    artist.getStatus(), ArtistRegistrationStatus.ACTIVE, kernelProperties.autoProvisionArtists());
+            if (!"ACTIVE".equalsIgnoreCase(artist.getStatus()) && ArtistRegistrationStatus.ACTIVE.equals(synced)) {
+                artist.setStatus(synced);
                 try {
                     tenantMigrationService.migrateTenant(artist.getOrganizationId());
                 } catch (Exception e) {
@@ -108,6 +114,8 @@ public class ArtistService {
                     );
                 }
                 
+                newStatus = ArtistRegistrationStatus.guardActivation(
+                        oldStatus, newStatus, kernelProperties.autoProvisionArtists());
                 artist.setStatus(newStatus);
                 
                 if ("ACTIVE".equalsIgnoreCase(newStatus) && !"ACTIVE".equalsIgnoreCase(oldStatus)) {
@@ -136,6 +144,16 @@ public class ArtistService {
         artist.setBio(request.getBio());
         artist.setBannerUrl(request.getBannerUrl());
         artist.setLocation(request.getLocation());
+        if (request.getSpecialties() != null) {
+            artist.setSpecialtyList(request.getSpecialties());
+        }
+        if ((request.getLatitude() == null) != (request.getLongitude() == null)) {
+            throw new IllegalArgumentException("Latitude et longitude doivent etre renseignees ensemble");
+        }
+        if (request.getLatitude() != null) {
+            artist.setLatitude(request.getLatitude());
+            artist.setLongitude(request.getLongitude());
+        }
 
         Artist saved = artistRepository.save(artist);
         if (searchSyncService != null) {
@@ -181,6 +199,9 @@ public class ArtistService {
                 .bannerUrl(com.yowpainter.shared.utils.UrlSanitizer.sanitizeFileUrl(artist.getBannerUrl()))
                 .location(artist.getLocation())
                 .status(artist.getStatus())
+                .specialties(artist.getSpecialtyList())
+                .latitude(artist.getLatitude())
+                .longitude(artist.getLongitude())
                 .build();
     }
 }
